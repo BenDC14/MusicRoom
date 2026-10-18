@@ -1,0 +1,988 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+  <title>MusicRoom — Instrument Inventory & Borrowing System</title>
+  <meta name="description" content="Music department instrument borrowing and inventory management system with QR scanning." />
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts via CSS -->
+  <link rel="stylesheet" href="css/style.css" />
+  <!-- html5-qrcode -->
+  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+  <!-- Official QRCode browser bundle (local + CDN) -->
+  <script src="js/qrcode.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/qrcode/build/qrcode.min.js"></script>
+
+  <script>
+    // Extend Tailwind with our colors
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] },
+        }
+      }
+    }
+  </script>
+</head>
+<body class="font-sans antialiased">
+
+<!-- ════════════════════════════════════════════
+     ROUTE GUARD — redirect to login if no session
+════════════════════════════════════════════ -->
+<script>
+  (function routeGuard() {
+    try {
+      if (!localStorage.getItem('mr_current_user')) {
+        window.location.replace('login.html');
+      }
+    } catch (_) {
+      // localStorage unavailable — let app handle it gracefully
+    }
+  })();
+</script>
+
+<!-- ════════════════════════════════════════════
+     SIDEBAR
+════════════════════════════════════════════ -->
+<div id="sidebar-overlay"></div>
+
+<aside id="sidebar">
+  <!-- Logo -->
+  <div class="flex items-center gap-3 px-5 py-5 border-b border-slate-700">
+    <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-indigo-400 to-violet-500 flex items-center justify-center text-white text-lg shadow-lg flex-shrink-0">🎵</div>
+    <div>
+      <div class="text-white font-bold text-sm leading-tight">MusicRoom</div>
+      <div class="text-slate-400 text-xs">Instrument Inventory</div>
+    </div>
+  </div>
+
+  <!-- Nav Links -->
+  <nav class="flex-1 pt-3 pb-4 overflow-y-auto">
+    <div class="px-4 pt-2 pb-1">
+      <div class="text-slate-600 text-xs font-semibold uppercase tracking-widest">Transactions</div>
+    </div>
+    <button class="nav-item active w-full text-left" data-tab="checkout">
+      <span class="nav-icon">📤</span> Checkout Desk
+    </button>
+    <button class="nav-item w-full text-left" data-tab="return">
+      <span class="nav-icon">📥</span> Return Desk
+    </button>
+    <button class="nav-item w-full text-left" data-tab="loans">
+      <span class="nav-icon">📋</span> Active Loans
+    </button>
+    <div id="sidebar-mgmt-header" class="px-4 pt-4 pb-1">
+      <div class="text-slate-600 text-xs font-semibold uppercase tracking-widest">Management</div>
+    </div>
+    <button class="nav-item w-full text-left" data-tab="inventory">
+      <span class="nav-icon">🎸</span> Inventory
+    </button>
+    <button class="nav-item w-full text-left" data-tab="students">
+      <span class="nav-icon">🎓</span> Students
+    </button>
+    <button class="nav-item w-full text-left" data-tab="staff">
+      <span class="nav-icon">👥</span> Staff Accounts
+    </button>
+  </nav>
+</aside>
+
+<!-- ════════════════════════════════════════════
+     MAIN WRAPPER
+════════════════════════════════════════════ -->
+<div id="main-wrapper">
+
+  <!-- Top Bar -->
+  <header id="topbar">
+    <!-- Mobile Hamburger -->
+    <button id="hamburger-btn" class="btn btn-ghost btn-icon mr-1 lg:hidden">☰</button>
+    <h1 class="font-bold text-slate-800 text-base" id="topbar-title">Checkout Desk</h1>
+
+    <!-- Stats Strip (desktop) -->
+    <div class="hidden md:flex items-center gap-1 ml-4 text-xs font-semibold">
+      <span class="px-2 py-1 rounded-full bg-slate-100 text-slate-600">Total: <span id="stat-total" class="text-slate-900">—</span></span>
+      <span class="px-2 py-1 rounded-full bg-emerald-50 text-emerald-700">✅ <span id="stat-available">—</span></span>
+      <span class="px-2 py-1 rounded-full bg-blue-50 text-blue-700">🔵 <span id="stat-borrowed">—</span></span>
+      <span class="px-2 py-1 rounded-full bg-amber-50 text-amber-700">🔧 <span id="stat-maintenance">—</span></span>
+      <span class="px-2 py-1 rounded-full bg-red-50 text-red-700">❓ <span id="stat-missing">—</span></span>
+    </div>
+
+    <!-- Topbar Profile (populated by JS) -->
+    <div id="topbar-profile" class="ml-auto flex items-center"></div>
+  </header>
+
+  <!-- Page Content -->
+  <main class="p-4 lg:p-6 space-y-5">
+
+    <!-- Mobile Stats Cards -->
+    <div class="grid grid-cols-2 gap-3 md:grid-cols-5 md:hidden" id="mobile-stats">
+      <div class="stat-card bg-white border border-slate-200" data-icon="🎸">
+        <div class="text-xs text-slate-500 font-semibold uppercase tracking-wide">Total</div>
+        <div class="text-2xl font-extrabold text-slate-900 mt-1" id="stat-total-m">—</div>
+      </div>
+      <div class="stat-card bg-emerald-50 border border-emerald-200" data-icon="✅">
+        <div class="text-xs text-emerald-600 font-semibold uppercase tracking-wide">Available</div>
+        <div class="text-2xl font-extrabold text-emerald-700 mt-1" id="stat-available-m">—</div>
+      </div>
+      <div class="stat-card bg-blue-50 border border-blue-200" data-icon="📤">
+        <div class="text-xs text-blue-600 font-semibold uppercase tracking-wide">Borrowed</div>
+        <div class="text-2xl font-extrabold text-blue-700 mt-1" id="stat-borrowed-m">—</div>
+      </div>
+      <div class="stat-card bg-amber-50 border border-amber-200" data-icon="🔧">
+        <div class="text-xs text-amber-600 font-semibold uppercase tracking-wide">Maint.</div>
+        <div class="text-2xl font-extrabold text-amber-700 mt-1" id="stat-maintenance-m">—</div>
+      </div>
+      <div class="stat-card bg-red-50 border border-red-200" data-icon="❓">
+        <div class="text-xs text-red-600 font-semibold uppercase tracking-wide">Missing</div>
+        <div class="text-2xl font-extrabold text-red-700 mt-1" id="stat-missing-m">—</div>
+      </div>
+    </div>
+
+    <!-- ╔══════════════════════════════╗
+         ║   TAB: CHECKOUT DESK         ║
+         ╚══════════════════════════════╝ -->
+    <section id="tab-checkout" class="tab-section space-y-4">
+      <div>
+        <h2 class="section-title">📤 Checkout Desk</h2>
+        <p class="section-sub">Dual-scan: Student QR → Instrument tags → Confirm</p>
+      </div>
+
+      <div class="grid lg:grid-cols-2 gap-4">
+
+        <!-- Step 1: Student -->
+        <div class="card p-5 space-y-4">
+          <div class="flex items-center justify-between">
+            <h3 class="font-bold text-slate-700 text-sm uppercase tracking-wide">① Scan Student</h3>
+            <button id="co-scan-student-btn" class="btn btn-primary gap-2">
+              <span>📷</span> Scan QR
+            </button>
+          </div>
+
+          <!-- Student result -->
+          <div id="co-student-area">
+            <div class="text-center py-6 border-2 border-dashed border-slate-200 rounded-xl text-slate-400">
+              <div class="text-3xl mb-1">👤</div>
+              <p class="text-sm">No student scanned yet.</p>
+              <p class="text-xs">Click "Scan QR" or type below.</p>
+            </div>
+          </div>
+
+          <div>
+            <label class="form-label">Or type Student ID manually</label>
+            <div class="flex gap-2">
+              <input class="form-input font-mono" type="text" id="co-student-manual-txt"
+                placeholder="e.g. 2024-0001" />
+              <button class="btn btn-secondary flex-shrink-0"
+                onclick="CheckoutView.lookupStudent(document.getElementById('co-student-manual-txt').value.trim())">Search</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Step 2: Instruments + Cart -->
+        <div class="card p-5 space-y-4">
+          <div class="flex items-center justify-between">
+            <h3 class="font-bold text-slate-700 text-sm uppercase tracking-wide">② Scan Instruments</h3>
+            <button id="co-scan-instrument-btn" class="btn btn-primary gap-2">
+              <span>🎵</span> Scan Tag
+            </button>
+          </div>
+
+          <!-- Manual instrument input -->
+          <div>
+            <label class="form-label">Or type Asset Tag (USB scanner / manual)</label>
+            <div class="flex gap-2">
+              <input class="form-input font-mono" type="text" id="co-manual-input"
+                placeholder="e.g. FLUTE-001, VIOLIN-002..." />
+              <button id="co-manual-add-btn" class="btn btn-secondary flex-shrink-0">Add</button>
+            </div>
+          </div>
+
+          <!-- Cart -->
+          <div id="co-cart-area">
+            <div class="text-center py-6 border-2 border-dashed border-slate-200 rounded-xl text-slate-400">
+              <div class="text-3xl mb-1">🎸</div>
+              <p class="text-sm">No instruments added yet.</p>
+              <p class="text-xs">Scan or type asset tags above.</p>
+            </div>
+          </div>
+
+          <!-- Checkout Details -->
+          <div class="border-t border-slate-100 pt-4 space-y-3">
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="form-label" for="co-purpose">Purpose</label>
+                <input id="co-purpose" class="form-input" type="text" placeholder="e.g. Chorale Practice" />
+              </div>
+              <div>
+                <label class="form-label" for="co-due-date">Due Date & Time</label>
+                <input id="co-due-date" class="form-input" type="datetime-local" />
+              </div>
+            </div>
+            <div class="flex gap-2">
+              <button id="co-confirm-btn" class="btn btn-success btn-lg flex-1" disabled>
+                ✅ Confirm Checkout
+              </button>
+              <button id="co-clear-btn" class="btn btn-ghost">🗑 Clear</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ╔══════════════════════════════╗
+         ║   TAB: RETURN DESK           ║
+         ╚══════════════════════════════╝ -->
+    <section id="tab-return" class="tab-section hidden space-y-4">
+      <div>
+        <h2 class="section-title">📥 Return Desk</h2>
+        <p class="section-sub">Scan the returning instrument to pull up loan details.</p>
+      </div>
+
+      <div class="grid lg:grid-cols-2 gap-4">
+        <!-- Left: Scanner -->
+        <div class="card p-5 space-y-4">
+          <h3 class="font-bold text-slate-700 text-sm uppercase tracking-wide">Scan Instrument</h3>
+
+          <button id="ret-scan-btn" class="btn btn-primary btn-full btn-lg gap-2">
+            <span>📷</span> Open Camera Scanner
+          </button>
+
+          <div>
+            <label class="form-label">Or type Asset Tag (USB scanner / manual)</label>
+            <div class="flex gap-2">
+              <input class="form-input font-mono" type="text" id="ret-manual-input"
+                placeholder="e.g. FLUTE-001" />
+              <button id="ret-manual-search-btn" class="btn btn-secondary flex-shrink-0">Search</button>
+            </div>
+          </div>
+
+          <div class="text-xs text-slate-400 p-3 bg-slate-50 rounded-lg">
+            <strong>💡 Demo tip:</strong> Type one of these to test:
+            <div class="font-mono mt-1 space-y-0.5">
+              <div>• FLUTE-001 (borrowed by Maria Santos, <span class="text-red-500 font-bold">OVERDUE</span>)</div>
+              <div>• VIOLIN-001 (borrowed by Maria Santos)</div>
+              <div>• KEYBOARD-001 (borrowed by Ana Reyes)</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right: Return Details -->
+        <div class="card p-5 space-y-4">
+          <h3 class="font-bold text-slate-700 text-sm uppercase tracking-wide">Return Details</h3>
+
+          <div id="ret-info-area">
+            <div class="text-center py-8 text-slate-400">
+              <div class="text-4xl mb-2">📥</div>
+              <p class="text-sm">Scan or type an instrument asset tag to begin.</p>
+            </div>
+          </div>
+
+          <!-- Condition & Confirm -->
+          <div id="ret-condition-area" class="hidden space-y-3">
+            <div class="border-t border-slate-100 pt-3">
+              <label class="form-label">Return Condition</label>
+              <div class="flex gap-2 mt-2">
+                <button id="cond-good"    class="condition-btn cond-good">✅<br/><span class="text-xs">Good / Intact</span></button>
+                <button id="cond-damaged" class="condition-btn cond-damaged">⚠️<br/><span class="text-xs">Damaged</span></button>
+                <button id="cond-missing" class="condition-btn cond-missing">❌<br/><span class="text-xs">Missing / Lost</span></button>
+              </div>
+            </div>
+            <div>
+              <label class="form-label" for="ret-remarks">Remarks (optional)</label>
+              <textarea id="ret-remarks" class="form-textarea" placeholder="e.g. Bow hair needs replacing..."></textarea>
+            </div>
+            <div class="flex gap-2">
+              <button id="ret-confirm-btn" class="btn btn-success btn-lg flex-1" disabled>
+                📥 Confirm Return
+              </button>
+              <button id="ret-clear-btn" class="btn btn-ghost">🔄 Reset</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ╔══════════════════════════════╗
+         ║   TAB: ACTIVE LOANS          ║
+         ╚══════════════════════════════╝ -->
+    <section id="tab-loans" class="tab-section hidden space-y-4">
+      <div class="flex items-start justify-between gap-4 flex-wrap">
+        <div>
+          <h2 class="section-title">📋 Active Loans</h2>
+          <p class="section-sub">All currently checked-out instruments. Overdue rows are highlighted.</p>
+        </div>
+        <div class="flex gap-2">
+          <input class="form-input" style="max-width:220px;" id="loans-search" type="text"
+            placeholder="Search borrower..." oninput="LoansView.renderActive()" />
+          <button class="btn btn-secondary" onclick="LoansView.load()">🔄</button>
+        </div>
+      </div>
+
+      <!-- Active Table -->
+      <div class="card overflow-hidden">
+        <div class="overflow-x-auto">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Loan #</th><th>Borrower</th><th>Student No.</th><th>Org / Dept</th>
+                <th>Items</th><th>Borrowed</th><th>Due Date</th><th>Status</th><th></th>
+              </tr>
+            </thead>
+            <tbody id="loans-tbody">
+              <tr><td colspan="9" class="text-center py-8 text-slate-400">Loading...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- History (collapsible) -->
+      <div class="card overflow-hidden">
+        <div class="flex items-center justify-between p-4 cursor-pointer hover:bg-slate-50 transition-colors"
+          onclick="LoansView.toggleHistory()">
+          <div>
+            <h3 class="font-bold text-slate-700">📜 Loan History</h3>
+            <p class="text-xs text-slate-400">Completed / returned loans</p>
+          </div>
+          <span id="history-toggle-icon" class="text-slate-400 text-sm font-bold">▼</span>
+        </div>
+        <div id="history-body" class="hidden border-t border-slate-100">
+          <div class="overflow-x-auto">
+            <table class="data-table">
+              <thead>
+                <tr><th>Loan #</th><th>Borrower</th><th>Student No.</th><th>Items</th><th>Borrowed</th><th>Status</th></tr>
+              </thead>
+              <tbody id="history-tbody">
+                <tr><td colspan="6" class="text-center py-6 text-slate-400">No completed loans.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ╔══════════════════════════════╗
+         ║   TAB: INVENTORY             ║
+         ╚══════════════════════════════╝ -->
+    <section id="tab-inventory" class="tab-section hidden space-y-4">
+      <div class="flex items-start justify-between gap-3 flex-wrap">
+        <div>
+          <h2 class="section-title">🎸 Instrument Inventory</h2>
+          <p class="section-sub">Manage all physical instruments and generate QR asset labels.</p>
+        </div>
+        <div class="flex gap-2 flex-wrap">
+          <button class="btn btn-primary no-print" onclick="InventoryView.openAdd()">+ Add Instrument</button>
+          <button class="btn btn-secondary no-print" onclick="InventoryView.openPrintModal()">🖨 Print Labels</button>
+        </div>
+      </div>
+
+      <!-- Filters -->
+      <div class="flex gap-2 flex-wrap">
+        <input class="form-input" style="max-width:220px;" id="inv-search" type="text"
+          placeholder="Search name, tag, serial..." oninput="InventoryView.renderTable()" />
+        <select class="form-select" style="max-width:160px;" id="inv-filter-status" onchange="InventoryView.renderTable()">
+          <option value="">All Statuses</option>
+          <option value="available">Available</option>
+          <option value="borrowed">Borrowed</option>
+          <option value="maintenance">Maintenance</option>
+          <option value="missing">Missing</option>
+        </select>
+        <select class="form-select" style="max-width:160px;" id="inv-filter-category" onchange="InventoryView.renderTable()">
+          <option value="">All Categories</option>
+        </select>
+      </div>
+
+      <div class="card overflow-hidden">
+        <div class="overflow-x-auto">
+          <table class="data-table">
+            <thead>
+              <tr><th>Asset Tag</th><th>Name</th><th>Category</th><th>Serial No.</th><th>Condition</th><th>Status</th><th>Notes</th><th>Actions</th></tr>
+            </thead>
+            <tbody id="inv-tbody">
+              <tr><td colspan="8" class="text-center py-8 text-slate-400">Loading...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ╔══════════════════════════════╗
+         ║   TAB: STUDENTS              ║
+         ╚══════════════════════════════╝ -->
+    <section id="tab-students" class="tab-section hidden space-y-4">
+      <div class="flex items-start justify-between gap-3 flex-wrap">
+        <div>
+          <h2 class="section-title">🎓 Student Directory</h2>
+          <p class="section-sub">Manage student borrower profiles and bulk import via CSV.</p>
+        </div>
+        <div class="flex gap-2 flex-wrap">
+          <button class="btn btn-primary" onclick="StudentsView.openAdd()">+ Add Student</button>
+          <button class="btn btn-secondary" onclick="StudentsView.openCsvModal()">📤 Import CSV</button>
+          <button class="btn btn-secondary" onclick="StudentsView.printAllBadges()">🪪 Print All Badges</button>
+        </div>
+      </div>
+
+      <input class="form-input" style="max-width:280px;" id="stu-search" type="text"
+        placeholder="Search name, ID, org..." oninput="StudentsView.renderTable()" />
+
+      <div class="card overflow-hidden">
+        <div class="overflow-x-auto">
+          <table class="data-table">
+            <thead>
+              <tr><th>Student No.</th><th>Full Name</th><th>Dept / Org</th><th>Contact</th><th>Status</th><th>Joined</th><th>Actions</th></tr>
+            </thead>
+            <tbody id="stu-tbody">
+              <tr><td colspan="7" class="text-center py-8 text-slate-400">Loading...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ╔══════════════════════════════╗
+         ║   TAB: STAFF ACCOUNTS         ║
+         ╚══════════════════════════════╝ -->
+    <section id="tab-staff" class="tab-section hidden space-y-4">
+      <div class="flex items-start justify-between gap-3 flex-wrap">
+        <div>
+          <h2 class="section-title">👥 Staff Accounts</h2>
+          <p class="section-sub">Manage system user accounts and register new custodians. Admin-only.</p>
+        </div>
+        <button class="btn btn-primary" onclick="StaffView.openRegister()">+ Register New User</button>
+      </div>
+
+      <div class="card overflow-hidden">
+        <div class="overflow-x-auto">
+          <table class="data-table">
+            <thead>
+              <tr><th>Full Name</th><th>Username</th><th>Role</th><th>Password</th><th>Actions</th></tr>
+            </thead>
+            <tbody id="staff-tbody">
+              <tr><td colspan="5" class="text-center py-8 text-slate-400">Loading...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Info banner -->
+      <div class="card p-4 bg-indigo-50 border border-indigo-200">
+        <div class="flex items-start gap-3">
+          <span class="text-xl mt-0.5">💡</span>
+          <div class="text-sm text-indigo-800">
+            <strong>Role Permissions:</strong>
+            <ul class="mt-1 space-y-0.5 text-indigo-700">
+              <li><strong>Admin</strong> — Full access: Checkout, Return, Active Loans, Inventory, Student Directory, Staff Accounts</li>
+              <li><strong>Staff</strong> — Operational only: Checkout Desk, Return Desk, Active Loans</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main><!-- /main -->
+</div><!-- /#main-wrapper -->
+
+<!-- ════════════════════════════════════════════
+     MOBILE BOTTOM NAV
+════════════════════════════════════════════ -->
+<nav id="mobile-bottom-nav">
+  <button class="mob-nav-btn active" data-tab="checkout"><span class="icon">📤</span>Checkout</button>
+  <button class="mob-nav-btn" data-tab="return"><span class="icon">📥</span>Return</button>
+  <button class="mob-nav-btn" data-tab="loans"><span class="icon">📋</span>Loans</button>
+  <button class="mob-nav-btn" data-tab="inventory"><span class="icon">🎸</span>Inventory</button>
+  <button class="mob-nav-btn" data-tab="students"><span class="icon">🎓</span>Students</button>
+  <button class="mob-nav-btn" data-tab="staff"><span class="icon">👥</span>Staff</button>
+</nav>
+
+<!-- ════════════════════════════════════════════
+     SCANNER MODAL
+════════════════════════════════════════════ -->
+<div id="scanner-modal" style="display:none;">
+  <div class="scanner-modal-box">
+    <div class="scanner-modal-header">
+      <div>
+        <h3 id="scanner-modal-title" class="font-bold text-slate-900">Scan QR Code</h3>
+        <p id="scanner-modal-desc" class="text-xs text-slate-500 mt-0.5"></p>
+      </div>
+      <button id="scanner-close-btn" class="btn btn-ghost btn-icon text-slate-400">✕</button>
+    </div>
+
+    <!-- Camera feed -->
+    <div id="scanner-reader-wrap" style="min-height:260px;position:relative;">
+      <div class="scanner-crosshair"></div>
+      <div class="scanner-line"></div>
+      <div id="scanner-reader"></div>
+    </div>
+
+    <!-- Manual fallback -->
+    <div class="p-4 space-y-3">
+      <div>
+        <label class="form-label" for="scanner-manual-input">Manual Input / USB Scanner</label>
+        <div class="flex gap-2">
+          <input id="scanner-manual-input" class="form-input font-mono" type="text" autocomplete="off" />
+          <button id="scanner-manual-btn" class="btn btn-primary flex-shrink-0">Submit</button>
+        </div>
+        <p class="text-xs text-slate-400 mt-1">Press <kbd class="px-1 py-0.5 bg-slate-100 rounded text-xs font-mono">Enter</kbd> or click Submit to confirm. USB barcode scanners send Enter automatically.</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ════════════════════════════════════════════
+     MODALS
+════════════════════════════════════════════ -->
+
+<!-- Quick Register Student -->
+<div id="modal-quick-register" class="modal-backdrop hidden">
+  <div class="modal-box">
+    <div class="modal-header">
+      <h3 class="font-bold text-slate-900">⚡ Quick-Register Student</h3>
+      <button class="btn btn-ghost btn-icon text-slate-400" onclick="closeQuickRegister()">✕</button>
+    </div>
+    <div class="modal-body">
+      <p class="text-sm text-slate-500">Student not found. Fill in details to register and continue.</p>
+      <div>
+        <label class="form-label">Student Number</label>
+        <input id="qr-stu-number" class="form-input font-mono" type="text" readonly />
+      </div>
+      <div>
+        <label class="form-label">Full Name *</label>
+        <input id="qr-stu-name" class="form-input" type="text" placeholder="Full name" />
+      </div>
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label class="form-label">Dept / Org</label>
+          <input id="qr-stu-org" class="form-input" type="text" placeholder="BSIT, Chorale..." />
+        </div>
+        <div>
+          <label class="form-label">Contact</label>
+          <input id="qr-stu-contact" class="form-input" type="tel" placeholder="09XXXXXXXXX" />
+        </div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" onclick="closeQuickRegister()">Cancel</button>
+      <button class="btn btn-primary" onclick="saveQuickStudent()">Register & Continue</button>
+    </div>
+  </div>
+</div>
+
+<!-- Loan Detail -->
+<div id="modal-loan-detail" class="modal-backdrop hidden">
+  <div class="modal-box" style="max-width:580px;">
+    <div class="modal-header">
+      <h3 class="font-bold text-slate-900">Loan Details</h3>
+      <button class="btn btn-ghost btn-icon text-slate-400"
+        onclick="document.getElementById('modal-loan-detail').classList.add('hidden')">✕</button>
+    </div>
+    <div class="modal-body" id="modal-loan-body">Loading...</div>
+  </div>
+</div>
+
+<!-- Add Instrument -->
+<div id="modal-add-instrument" class="modal-backdrop hidden">
+  <div class="modal-box">
+    <div class="modal-header">
+      <h3 class="font-bold text-slate-900">Add Instrument</h3>
+      <button class="btn btn-ghost btn-icon text-slate-400" onclick="InventoryView.closeAdd()">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label class="form-label">Asset Tag *</label>
+          <input id="inv-new-tag" class="form-input font-mono" type="text" placeholder="e.g. FLUTE-004" />
+        </div>
+        <div>
+          <label class="form-label">Category *</label>
+          <select id="inv-new-category" class="form-select">
+            <option value="">Select...</option>
+            <option>Woodwind</option><option>Brass</option><option>Strings</option>
+            <option>Percussion</option><option>Keyboard</option><option>Other</option>
+          </select>
+        </div>
+      </div>
+      <div>
+        <label class="form-label">Instrument Name *</label>
+        <input id="inv-new-name" class="form-input" type="text" placeholder="e.g. Yamaha Standard Flute" />
+      </div>
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label class="form-label">Serial Number</label>
+          <input id="inv-new-serial" class="form-input font-mono" type="text" placeholder="Manufacturer serial" />
+        </div>
+        <div>
+          <label class="form-label">Condition</label>
+          <select id="inv-new-condition" class="form-select">
+            <option value="good">Good</option>
+            <option value="fair">Fair</option>
+            <option value="damaged">Damaged</option>
+          </select>
+        </div>
+      </div>
+      <div>
+        <label class="form-label">Notes</label>
+        <textarea id="inv-new-notes" class="form-textarea" placeholder="Any relevant notes..."></textarea>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" onclick="InventoryView.closeAdd()">Cancel</button>
+      <button class="btn btn-primary" onclick="InventoryView.saveInstrument()">Save Instrument</button>
+    </div>
+  </div>
+</div>
+
+<!-- Edit Instrument -->
+<div id="modal-edit-instrument" class="modal-backdrop hidden">
+  <div class="modal-box">
+    <div class="modal-header">
+      <h3 class="font-bold text-slate-900">Edit Instrument</h3>
+      <button class="btn btn-ghost btn-icon text-slate-400" onclick="InventoryView.closeEdit()">✕</button>
+    </div>
+    <div class="modal-body">
+      <div>
+        <label class="form-label">Asset Tag (read-only)</label>
+        <input id="inv-edit-tag" class="form-input font-mono bg-slate-50" type="text" disabled />
+      </div>
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label class="form-label">Category</label>
+          <select id="inv-edit-category" class="form-select">
+            <option>Woodwind</option><option>Brass</option><option>Strings</option>
+            <option>Percussion</option><option>Keyboard</option><option>Other</option>
+          </select>
+        </div>
+        <div>
+          <label class="form-label">Condition</label>
+          <select id="inv-edit-condition" class="form-select">
+            <option value="good">Good</option><option value="fair">Fair</option><option value="damaged">Damaged</option>
+          </select>
+        </div>
+      </div>
+      <div>
+        <label class="form-label">Name</label>
+        <input id="inv-edit-name" class="form-input" type="text" />
+      </div>
+      <div>
+        <label class="form-label">Status</label>
+        <select id="inv-edit-status" class="form-select">
+          <option value="available">Available</option>
+          <option value="borrowed">Borrowed</option>
+          <option value="maintenance">Maintenance</option>
+          <option value="missing">Missing</option>
+        </select>
+      </div>
+      <div>
+        <label class="form-label">Notes</label>
+        <textarea id="inv-edit-notes" class="form-textarea"></textarea>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" onclick="InventoryView.closeEdit()">Cancel</button>
+      <button class="btn btn-primary" onclick="InventoryView.updateInstrument()">Save Changes</button>
+    </div>
+  </div>
+</div>
+
+<!-- Add Student -->
+<div id="modal-add-student" class="modal-backdrop hidden">
+  <div class="modal-box">
+    <div class="modal-header">
+      <h3 class="font-bold text-slate-900">Add Student</h3>
+      <button class="btn btn-ghost btn-icon text-slate-400" onclick="StudentsView.closeAdd()">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label class="form-label">Student Number *</label>
+          <input id="stu-new-number" class="form-input font-mono" type="text" placeholder="2024-XXXX" />
+        </div>
+        <div>
+          <label class="form-label">Full Name *</label>
+          <input id="stu-new-name" class="form-input" type="text" placeholder="Juan Dela Cruz" />
+        </div>
+      </div>
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label class="form-label">Dept / Org</label>
+          <input id="stu-new-org" class="form-input" type="text" placeholder="BSIT, Chorale..." />
+        </div>
+        <div>
+          <label class="form-label">Contact</label>
+          <input id="stu-new-contact" class="form-input" type="tel" placeholder="09XXXXXXXXX" />
+        </div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" onclick="StudentsView.closeAdd()">Cancel</button>
+      <button class="btn btn-primary" onclick="StudentsView.saveStudent()">Save Student</button>
+    </div>
+  </div>
+</div>
+
+<!-- CSV Import -->
+<div id="modal-csv" class="modal-backdrop hidden">
+  <div class="modal-box">
+    <div class="modal-header">
+      <h3 class="font-bold text-slate-900">📤 Import Students via CSV</h3>
+      <button class="btn btn-ghost btn-icon text-slate-400" onclick="StudentsView.closeCsvModal()">✕</button>
+    </div>
+    <div class="modal-body">
+      <p class="text-sm text-slate-500">
+        Expected columns: <code class="text-indigo-600 bg-indigo-50 px-1 rounded text-xs">student_number, full_name, department_or_org, contact_number</code>
+      </p>
+      <div class="drop-zone" id="csv-drop-zone" onclick="document.getElementById('csv-file-input').click()">
+        <div class="text-3xl">📂</div>
+        <p class="text-sm font-semibold mt-2">Click or drag & drop a .csv file here</p>
+        <p id="csv-filename" class="text-xs text-indigo-600 font-semibold mt-1"></p>
+      </div>
+      <input type="file" id="csv-file-input" accept=".csv" class="hidden"
+        onchange="StudentsView.onCsvFileSelect(event)" />
+      <div id="csv-result-area"></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" onclick="StudentsView.closeCsvModal()">Close</button>
+      <button id="csv-upload-btn" class="btn btn-primary" onclick="StudentsView.uploadCsv()" disabled>Upload & Import</button>
+    </div>
+  </div>
+</div>
+
+<!-- Print Labels -->
+<div id="modal-print-labels" class="modal-backdrop hidden">
+  <div class="modal-box" style="max-width:680px;">
+    <div class="modal-header">
+      <h3 class="font-bold text-slate-900">🖨 Print QR Asset Labels</h3>
+      <button class="btn btn-ghost btn-icon text-slate-400" onclick="InventoryView.closePrintModal()">✕</button>
+    </div>
+    <div class="modal-body">
+      <p class="text-sm text-slate-500">Select instruments to include on the printable label sheet (A4, 3 columns).</p>
+      <div class="flex items-center gap-2">
+        <button class="btn btn-secondary btn-icon" onclick="InventoryView.selectAllLabels()" title="Select All">☑</button>
+        <button class="btn btn-secondary btn-icon" onclick="InventoryView.deselectAllLabels()" title="Deselect All">☐</button>
+        <span id="label-count" class="text-sm text-slate-500 ml-1">0 selected</span>
+        <button id="do-print-btn" class="btn btn-primary ml-auto" onclick="InventoryView.printLabels()" disabled>🖨 Print</button>
+      </div>
+      <div id="print-label-grid" class="label-grid max-h-96 overflow-y-auto bg-slate-50 rounded-xl p-3 border border-slate-200">
+        <div class="col-span-full text-center py-8 text-slate-400">Loading...</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Student QR Badge Modal -->
+<div id="modal-student-badge" class="modal-backdrop hidden">
+  <div class="modal-box" style="max-width: 440px;">
+    <div class="modal-header">
+      <div>
+        <h3 class="font-bold text-slate-900 text-sm">🪪 Student Borrower Pass</h3>
+        <p class="text-xs text-slate-500">Official music room instrument borrowing badge</p>
+      </div>
+      <button class="btn btn-ghost btn-icon text-slate-400" onclick="StudentsView.closeBadgeModal()">✕</button>
+    </div>
+    <div class="modal-body p-5">
+      <div id="student-badge-preview"></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" onclick="StudentsView.closeBadgeModal()">Close</button>
+      <button id="print-single-badge-btn" class="btn btn-primary" onclick="StudentsView.printCurrentBadge()">🖨 Print Badge</button>
+    </div>
+  </div>
+</div>
+
+<!-- ════════════════════════════════════════════
+     TOAST CONTAINER
+════════════════════════════════════════════ -->
+<div id="toast-stack"></div>
+
+<!-- Register New User Modal (Admin-only) -->
+<div id="modal-register-user" class="modal-backdrop hidden">
+  <div class="modal-box" style="max-width:460px;">
+    <div class="modal-header">
+      <h3 class="font-bold text-slate-900">👥 Register New User</h3>
+      <button class="btn btn-ghost btn-icon text-slate-400" onclick="StaffView.closeRegister()">✕</button>
+    </div>
+    <div class="modal-body space-y-3">
+      <!-- Error -->
+      <div id="reg-error" class="hidden px-3 py-2 bg-red-50 border border-red-200 rounded-lg text-red-700 text-sm font-semibold"></div>
+      <div>
+        <label class="form-label" for="reg-fullname">Full Name *</label>
+        <input id="reg-fullname" class="form-input" type="text" placeholder="e.g. Maria Santos" />
+      </div>
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label class="form-label" for="reg-username">Username *</label>
+          <input id="reg-username" class="form-input font-mono" type="text" placeholder="e.g. msantos" autocomplete="off" />
+        </div>
+        <div>
+          <label class="form-label" for="reg-password">Password *</label>
+          <input id="reg-password" class="form-input" type="password" placeholder="Min. 6 chars" autocomplete="new-password" />
+        </div>
+      </div>
+      <div>
+        <label class="form-label" for="reg-role">Role *</label>
+        <select id="reg-role" class="form-select">
+          <option value="staff">👤 Staff / Custodian</option>
+          <option value="admin">🔑 Administrator</option>
+        </select>
+        <p class="text-xs text-slate-400 mt-1">Staff can only access Checkout, Return, and Active Loans.</p>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" onclick="StaffView.closeRegister()">Cancel</button>
+      <button class="btn btn-primary" onclick="StaffView.saveUser()">Create Account</button>
+    </div>
+  </div>
+</div>
+
+<!-- Edit User Modal (Admin-only) -->
+<div id="modal-edit-user" class="modal-backdrop hidden">
+  <div class="modal-box" style="max-width:460px;">
+    <div class="modal-header">
+      <h3 class="font-bold text-slate-900 flex items-center gap-2">
+        <span>✏️</span> Edit User Account
+      </h3>
+      <button class="btn btn-ghost btn-icon text-slate-400" onclick="StaffView.closeEdit()">✕</button>
+    </div>
+    <div class="modal-body space-y-3">
+      <!-- Hidden ID -->
+      <input type="hidden" id="edit-user-id" />
+
+      <!-- Error -->
+      <div id="edit-user-error" class="hidden px-3 py-2 bg-red-50 border border-red-200 rounded-lg text-red-700 text-sm font-semibold"></div>
+
+      <div>
+        <label class="form-label" for="edit-user-fullname">Full Name *</label>
+        <input id="edit-user-fullname" class="form-input" type="text" placeholder="e.g. Maria Santos" />
+      </div>
+
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label class="form-label" for="edit-user-username">Username *</label>
+          <input id="edit-user-username" class="form-input font-mono" type="text" placeholder="e.g. msantos" autocomplete="off" />
+        </div>
+        <div>
+          <label class="form-label" for="edit-user-role">Role *</label>
+          <select id="edit-user-role" class="form-select">
+            <option value="staff">👤 Staff / Custodian</option>
+            <option value="admin">🛡️ Administrator</option>
+          </select>
+        </div>
+      </div>
+
+      <div>
+        <label class="form-label" for="edit-user-password">Reset Password (Optional)</label>
+        <input id="edit-user-password" class="form-input" type="password" placeholder="Leave blank to keep existing password" autocomplete="new-password" />
+        <p class="text-xs text-slate-400 mt-1">Leave this field blank unless you want to set a new password for this account.</p>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" onclick="StaffView.closeEdit()">Cancel</button>
+      <button id="btn-save-edit-user" class="btn btn-primary" onclick="StaffView.saveEdit()">Save Changes</button>
+    </div>
+  </div>
+</div>
+
+<!-- User Profile & Account Settings Modal (All Users) -->
+<div id="modal-user-profile" class="modal-backdrop hidden">
+  <div class="modal-box" style="max-width:480px;">
+    <div class="modal-header">
+      <div class="flex items-center gap-2">
+        <span class="text-xl">⚙️</span>
+        <div>
+          <h3 class="font-bold text-slate-900 leading-none">Account Settings</h3>
+          <p class="text-xs text-slate-400 mt-0.5">Manage your profile details and security credentials</p>
+        </div>
+      </div>
+      <button class="btn btn-ghost btn-icon text-slate-400" onclick="App.closeProfileModal()">✕</button>
+    </div>
+    <div class="modal-body space-y-4">
+      <!-- User Summary Banner -->
+      <div class="flex items-center justify-between p-3 bg-slate-50 border border-slate-200 rounded-lg">
+        <div class="flex items-center gap-3">
+          <div id="profile-modal-avatar" class="w-10 h-10 rounded-full bg-gradient-to-br from-indigo-500 to-violet-600 text-white font-bold flex items-center justify-center text-sm shadow-sm flex-shrink-0">--</div>
+          <div>
+            <div id="profile-modal-name-display" class="font-semibold text-slate-900 text-sm leading-tight">--</div>
+            <div id="profile-modal-username-display" class="font-mono text-xs text-slate-400">@--</div>
+          </div>
+        </div>
+        <span id="profile-modal-role-badge" class="px-2.5 py-1 text-xs font-semibold rounded-full bg-slate-200 text-slate-700">Staff</span>
+      </div>
+
+      <!-- Alerts -->
+      <div id="profile-error" class="hidden px-3 py-2 bg-red-50 border border-red-200 rounded-lg text-red-700 text-sm font-semibold"></div>
+      <div id="profile-success" class="hidden px-3 py-2 bg-emerald-50 border border-emerald-200 rounded-lg text-emerald-800 text-sm font-semibold"></div>
+
+      <div class="space-y-3">
+        <div>
+          <label class="form-label" for="profile-fullname">Full Name *</label>
+          <input id="profile-fullname" class="form-input" type="text" placeholder="Your full name" />
+        </div>
+        <div>
+          <label class="form-label" for="profile-username">Username *</label>
+          <input id="profile-username" class="form-input font-mono" type="text" placeholder="Your username" />
+        </div>
+
+        <div class="pt-2 border-t border-slate-100">
+          <label class="form-label text-slate-700 font-semibold" for="profile-new-password">Change Password <span class="text-xs font-normal text-slate-400">(Leave blank to keep current)</span></label>
+          <div class="grid grid-cols-2 gap-3 mt-1">
+            <div>
+              <input id="profile-new-password" class="form-input" type="password" placeholder="New password" autocomplete="new-password" />
+            </div>
+            <div>
+              <input id="profile-confirm-password" class="form-input" type="password" placeholder="Confirm new password" autocomplete="new-password" />
+            </div>
+          </div>
+        </div>
+
+        <div class="pt-2 border-t border-slate-100">
+          <label class="form-label text-slate-900 font-semibold" for="profile-current-password">Current Password * <span class="text-xs font-normal text-amber-600">(Required to verify changes)</span></label>
+          <input id="profile-current-password" class="form-input" type="password" placeholder="Enter current password" autocomplete="current-password" />
+        </div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" onclick="App.closeProfileModal()">Cancel</button>
+      <button id="btn-save-profile" class="btn btn-primary" onclick="App.saveProfile()">Update Profile</button>
+    </div>
+  </div>
+</div>
+
+
+<!-- ════════════════════════════════════════════
+     HIDDEN PRINT SHEETS
+════════════════════════════════════════════ -->
+<div id="print-sheet" style="display:none;"></div>
+<div id="badge-print-sheet" style="display:none;"></div>
+
+<!-- ════════════════════════════════════════════
+     SCRIPTS
+════════════════════════════════════════════ -->
+<script src="js/mockData.js"></script>
+<script src="js/scanner.js"></script>
+<script src="js/app.js"></script>
+
+<script>
+  // Sync mobile stats with main stats
+  const originalRenderStats = App.renderStats.bind(App);
+  App.renderStats = function() {
+    originalRenderStats();
+    const s = State.getStats();
+    const ids = ['total','available','borrowed','maintenance','missing'];
+    ids.forEach(k => {
+      const el = document.getElementById(`stat-${k}-m`);
+      if (el) el.textContent = s[k];
+    });
+  };
+
+  // Student manual input Enter key (only attach if element exists - i.e. after login)
+  document.addEventListener('appready', () => {
+    document.getElementById('co-student-manual-txt')?.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        CheckoutView.lookupStudent(document.getElementById('co-student-manual-txt').value.trim());
+        document.getElementById('co-student-manual-txt').value = '';
+      }
+    });
+  });
+</script>
+
+</body>
+</html>

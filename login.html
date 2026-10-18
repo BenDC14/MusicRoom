@@ -1,0 +1,392 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+  <title>MusicRoom — Sign In</title>
+  <meta name="description" content="MusicRoom Terminal — Custodian & Administrator access portal." />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: { fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] } }
+      }
+    };
+  </script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; }
+    html { font-family: 'Inter', system-ui, sans-serif; }
+    body {
+      background: linear-gradient(135deg, #0f172a 0%, #1e293b 50%, #0f172a 100%);
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 1rem;
+    }
+
+    /* Subtle animated grid background */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image:
+        linear-gradient(rgba(99,102,241,.06) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(99,102,241,.06) 1px, transparent 1px);
+      background-size: 40px 40px;
+      pointer-events: none;
+    }
+
+    .login-card {
+      background: #fff;
+      border-radius: 1.25rem;
+      box-shadow: 0 25px 60px rgba(0,0,0,.45), 0 0 0 1px rgba(99,102,241,.12);
+      width: 100%;
+      max-width: 420px;
+      overflow: hidden;
+      position: relative;
+      z-index: 1;
+      animation: cardIn .35s cubic-bezier(.16,1,.3,1) both;
+    }
+
+    @keyframes cardIn {
+      from { opacity: 0; transform: translateY(20px) scale(.97); }
+      to   { opacity: 1; transform: translateY(0)    scale(1);   }
+    }
+
+    .login-header {
+      background: linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%);
+      padding: 2.25rem 2rem 2.5rem;
+      text-align: center;
+      position: relative;
+      overflow: hidden;
+    }
+    .login-header::after {
+      content: '';
+      position: absolute;
+      bottom: -1px; left: 0; right: 0;
+      height: 24px;
+      background: #fff;
+      border-radius: 24px 24px 0 0;
+    }
+
+    .logo-icon {
+      width: 64px; height: 64px;
+      border-radius: 18px;
+      background: rgba(255,255,255,.18);
+      backdrop-filter: blur(8px);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.875rem;
+      margin-bottom: .875rem;
+      box-shadow: 0 4px 20px rgba(0,0,0,.2), 0 0 0 1px rgba(255,255,255,.15);
+    }
+
+    .login-body { padding: 1.75rem 2rem 1.5rem; }
+
+    .form-label {
+      display: block;
+      font-size: .75rem;
+      font-weight: 600;
+      color: #475569;
+      margin-bottom: .375rem;
+      letter-spacing: .025em;
+    }
+
+    .form-input {
+      display: block;
+      width: 100%;
+      padding: .625rem .875rem;
+      border: 1px solid #e2e8f0;
+      border-radius: .625rem;
+      font-size: .9rem;
+      color: #0f172a;
+      background: #f8fafc;
+      transition: border-color .15s, box-shadow .15s, background .15s;
+      outline: none;
+      font-family: inherit;
+    }
+    .form-input:focus {
+      border-color: #6366f1;
+      background: #fff;
+      box-shadow: 0 0 0 3px rgba(99,102,241,.12);
+    }
+    .form-input::placeholder { color: #94a3b8; }
+
+    .btn-signin {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: .5rem;
+      width: 100%;
+      padding: .75rem 1.25rem;
+      background: linear-gradient(135deg, #4f46e5, #7c3aed);
+      color: #fff;
+      font-weight: 700;
+      font-size: .9rem;
+      border: none;
+      border-radius: .625rem;
+      cursor: pointer;
+      letter-spacing: .01em;
+      transition: opacity .15s, transform .1s, box-shadow .15s;
+      box-shadow: 0 4px 14px rgba(99,102,241,.4);
+      font-family: inherit;
+    }
+    .btn-signin:hover { opacity: .92; box-shadow: 0 6px 20px rgba(99,102,241,.45); }
+    .btn-signin:active { transform: scale(.98); }
+
+    .btn-demo {
+      flex: 1;
+      padding: .6rem .75rem;
+      border-radius: .625rem;
+      font-size: .75rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background .15s, transform .1s;
+      border: 1px solid;
+      text-align: center;
+      font-family: inherit;
+    }
+    .btn-demo:active { transform: scale(.97); }
+    .btn-demo-admin { background: #eef2ff; color: #4338ca; border-color: #c7d2fe; }
+    .btn-demo-admin:hover { background: #e0e7ff; }
+    .btn-demo-staff { background: #f8fafc; color: #475569; border-color: #e2e8f0; }
+    .btn-demo-staff:hover { background: #f1f5f9; }
+
+    .error-banner {
+      display: none;
+      align-items: center;
+      gap: .5rem;
+      padding: .625rem 1rem;
+      background: #fef2f2;
+      border: 1px solid #fecaca;
+      border-radius: .625rem;
+      color: #b91c1c;
+      font-size: .8125rem;
+      font-weight: 600;
+      margin-bottom: .25rem;
+    }
+    .error-banner.visible { display: flex; }
+
+    .divider {
+      display: flex;
+      align-items: center;
+      gap: .75rem;
+      color: #94a3b8;
+      font-size: .7rem;
+      font-weight: 600;
+      letter-spacing: .05em;
+      text-transform: uppercase;
+      margin: .25rem 0;
+    }
+    .divider::before, .divider::after {
+      content: '';
+      flex: 1;
+      height: 1px;
+      background: #e2e8f0;
+    }
+
+    @keyframes shake {
+      0%,100% { transform: translateX(0); }
+      15%      { transform: translateX(-7px); }
+      30%      { transform: translateX(7px); }
+      45%      { transform: translateX(-4px); }
+      60%      { transform: translateX(4px); }
+      75%      { transform: translateX(-2px); }
+      90%      { transform: translateX(2px); }
+    }
+    .shake { animation: shake 0.45s ease; }
+
+    .footer-note {
+      text-align: center;
+      font-size: .7rem;
+      color: #94a3b8;
+      padding: .875rem 2rem 1.25rem;
+      border-top: 1px solid #f1f5f9;
+    }
+
+    /* Loading state on sign-in button */
+    .btn-signin.loading { opacity: .7; pointer-events: none; }
+  </style>
+</head>
+<body>
+
+<div class="login-card" id="login-card">
+
+  <!-- Gradient Header -->
+  <div class="login-header">
+    <div class="logo-icon">🎵</div>
+    <h1 class="text-white font-extrabold text-xl tracking-tight leading-snug">MusicRoom Terminal</h1>
+    <p class="text-indigo-200 text-xs mt-1 font-medium">Custodian &amp; Administrator Access</p>
+  </div>
+
+  <!-- Form Body -->
+  <div class="login-body space-y-4">
+
+    <!-- Error Banner -->
+    <div id="login-error" class="error-banner">
+      <span>❌</span>
+      <span id="login-error-msg">Invalid username or password.</span>
+    </div>
+
+    <!-- Username -->
+    <div>
+      <label class="form-label" for="login-username">Username</label>
+      <input id="login-username" class="form-input" type="text"
+        autocomplete="username" placeholder="Enter your username"
+        spellcheck="false" autocapitalize="none" />
+    </div>
+
+    <!-- Password -->
+    <div>
+      <label class="form-label" for="login-password">Password</label>
+      <input id="login-password" class="form-input" type="password"
+        autocomplete="current-password" placeholder="Enter your password" />
+    </div>
+
+    <!-- Sign In Button -->
+    <button id="signin-btn" class="btn-signin" onclick="attemptLogin()">
+      Sign In <span>&#8594;</span>
+    </button>
+
+    <!-- Demo Buttons -->
+    <div class="space-y-2 pt-1">
+      <div class="divider">Demo Quick-Login</div>
+      <div style="display:flex;gap:.5rem;">
+        <button id="demo-admin-btn" class="btn-demo btn-demo-admin" onclick="demoLogin('admin','admin123')">
+          🔑 Demo Admin
+        </button>
+        <button id="demo-staff-btn" class="btn-demo btn-demo-staff" onclick="demoLogin('staff','staff123')">
+          👤 Demo Staff
+        </button>
+      </div>
+    </div>
+
+  </div>
+
+  <div class="footer-note">MusicRoom v1.0 &nbsp;·&nbsp; Secured Access</div>
+</div>
+
+<script>
+  'use strict';
+
+  /* ── Storage keys — must match mockData.js ────────────── */
+  const USERS_KEY   = 'mr_users';
+  const SESSION_KEY = 'mr_current_user';
+
+  /* ── Seed users (fallback when localStorage has no mr_users) */
+  const DEFAULT_USERS = [
+    { id: 1, username: 'admin', password: 'admin123', full_name: 'System Administrator', role: 'admin' },
+    { id: 2, username: 'staff', password: 'staff123', full_name: 'Lab Custodian',        role: 'staff' },
+  ];
+
+  /* ── Immediate session guard ───────────────────────────── */
+  (function sessionGuard() {
+    try {
+      if (localStorage.getItem(SESSION_KEY)) {
+        // Already logged in — go straight to the dashboard
+        window.location.replace('index.html');
+      }
+    } catch (_) {
+      // localStorage unavailable (private-browsing strictest mode) — allow form to show
+    }
+  })();
+
+  /* ── Load persisted user accounts ─────────────────────── */
+  function getUsers() {
+    try {
+      const raw = localStorage.getItem(USERS_KEY);
+      return raw ? JSON.parse(raw) : DEFAULT_USERS;
+    } catch (_) {
+      return DEFAULT_USERS;
+    }
+  }
+
+  /* ── Error helpers ─────────────────────────────────────── */
+  function showError(msg) {
+    const errEl = document.getElementById('login-error');
+    const msgEl = document.getElementById('login-error-msg');
+    const card  = document.getElementById('login-card');
+    msgEl.textContent = msg || 'Invalid username or password.';
+    errEl.classList.add('visible');
+    card.classList.add('shake');
+    setTimeout(() => card.classList.remove('shake'), 500);
+  }
+
+  function hideError() {
+    document.getElementById('login-error').classList.remove('visible');
+  }
+
+  /* ── Core authenticate & redirect ─────────────────────── */
+  async function attemptLogin() {
+    const usernameEl = document.getElementById('login-username');
+    const passwordEl = document.getElementById('login-password');
+    const signinBtn  = document.getElementById('signin-btn');
+
+    const username = (usernameEl.value || '').trim();
+    const password = (passwordEl.value || '');
+    hideError();
+
+    if (!username || !password) {
+      showError('Please enter your username and password.');
+      return;
+    }
+
+    // Set loading state
+    signinBtn.classList.add('loading');
+    signinBtn.textContent = 'Signing in...';
+
+    try {
+      const res = await fetch('/api/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username, password }),
+      });
+      const data = await res.json().catch(() => ({}));
+
+      if (!res.ok || !data.user) {
+        signinBtn.classList.remove('loading');
+        signinBtn.innerHTML = 'Sign In <span>&#8594;</span>';
+        showError(data.error || 'Invalid username or password.');
+        passwordEl.value = '';
+        passwordEl.focus();
+        return;
+      }
+
+      // Persist authenticated user session from backend
+      try {
+        localStorage.setItem(SESSION_KEY, JSON.stringify(data.user));
+      } catch (_) {}
+
+      // Navigate to the dashboard
+      window.location.replace('index.html');
+    } catch (err) {
+      signinBtn.classList.remove('loading');
+      signinBtn.innerHTML = 'Sign In <span>&#8594;</span>';
+      showError('Network error connecting to backend server.');
+    }
+  }
+
+  function demoLogin(username, password) {
+    document.getElementById('login-username').value = username;
+    document.getElementById('login-password').value = password;
+    hideError();
+    setTimeout(attemptLogin, 180);
+  }
+
+  /* ── Keyboard — Enter key ──────────────────────────────── */
+  document.addEventListener('DOMContentLoaded', () => {
+    document.getElementById('login-username').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') { e.preventDefault(); document.getElementById('login-password').focus(); }
+    });
+    document.getElementById('login-password').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') { e.preventDefault(); attemptLogin(); }
+    });
+    document.getElementById('login-username').focus();
+  });
+</script>
+
+</body>
+</html>

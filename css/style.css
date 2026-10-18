@@ -1,0 +1,659 @@
+/* =========================================================
+   MusicRoom — Clean Functional Dashboard Styles
+   ========================================================= */
+
+/* ── Google Font ───────────────────────────────────────── */
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+
+/* ── Base ──────────────────────────────────────────────── */
+*, *::before, *::after { box-sizing: border-box; }
+html { font-family: 'Inter', system-ui, -apple-system, sans-serif; scroll-behavior: smooth; }
+body { background: #f8fafc; color: #0f172a; }
+
+/* ── Scrollbar ─────────────────────────────────────────── */
+::-webkit-scrollbar { width: 5px; height: 5px; }
+::-webkit-scrollbar-track { background: #f1f5f9; }
+::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 3px; }
+::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+
+/* ── Sidebar ───────────────────────────────────────────── */
+#sidebar {
+  width: 240px;
+  min-height: 100vh;
+  background: #1e293b;
+  position: fixed; top: 0; left: 0;
+  display: flex; flex-direction: column;
+  transition: transform 0.25s ease;
+  z-index: 200;
+}
+
+#sidebar-overlay {
+  display: none;
+  position: fixed; inset: 0;
+  background: rgba(15,23,42,0.4);
+  z-index: 190;
+  backdrop-filter: blur(2px);
+}
+
+#main-wrapper {
+  margin-left: 240px;
+  min-height: 100vh;
+  transition: margin-left 0.25s ease;
+}
+
+.nav-item {
+  display: flex; align-items: center; gap: 10px;
+  padding: 10px 16px;
+  border-radius: 6px; margin: 2px 10px;
+  color: #94a3b8; font-size: 0.8125rem; font-weight: 500;
+  cursor: pointer; transition: all 0.15s ease;
+  white-space: nowrap;
+}
+.nav-item:hover { background: rgba(255,255,255,0.06); color: #f1f5f9; }
+.nav-item.active {
+  background: #334155;
+  color: #fff;
+  font-weight: 600;
+}
+.nav-item .nav-icon { font-size: 1rem; width: 20px; text-align: center; flex-shrink: 0; }
+
+/* ── Top Header ────────────────────────────────────────── */
+#topbar {
+  height: 56px;
+  background: #fff;
+  border-bottom: 1px solid #e2e8f0;
+  display: flex; align-items: center;
+  padding: 0 1.5rem; gap: 1rem;
+  position: sticky; top: 0; z-index: 100;
+}
+
+/* ── Cards ─────────────────────────────────────────────── */
+.card {
+  background: #fff;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  box-shadow: 0 1px 2px rgba(0,0,0,0.04);
+}
+
+/* ── Status Badges (Minimalist neutral/soft backgrounds) ─── */
+.badge {
+  display: inline-flex; align-items: center; gap: 4px;
+  padding: 2px 7px; border-radius: 4px;
+  font-size: 0.72rem; font-weight: 500; white-space: nowrap;
+  border: 1px solid transparent;
+}
+.badge-available   { background: #ecfdf5; color: #047857; border-color: #a7f3d0; }
+.badge-borrowed    { background: #eff6ff; color: #1d4ed8; border-color: #bfdbfe; }
+.badge-maintenance { background: #fffbeb; color: #b45309; border-color: #fde68a; }
+.badge-missing     { background: #fef2f2; color: #b91c1c; border-color: #fecaca; }
+.badge-overdue     { background: #fef2f2; color: #b91c1c; border-color: #fca5a5; font-weight: 600; }
+.badge-returned    { background: #f8fafc; color: #475569; border-color: #e2e8f0; }
+.badge-active      { background: #eff6ff; color: #1d4ed8; border-color: #bfdbfe; }
+.badge-suspended   { background: #fef2f2; color: #b91c1c; border-color: #fecaca; }
+.badge-good        { background: #ecfdf5; color: #047857; border-color: #a7f3d0; }
+.badge-fair        { background: #fffbeb; color: #b45309; border-color: #fde68a; }
+.badge-damaged     { background: #fef2f2; color: #b91c1c; border-color: #fecaca; }
+
+/* ── Scanner Modal ─────────────────────────────────────── */
+#scanner-modal {
+  position: fixed; inset: 0; z-index: 9000;
+  background: rgba(15,23,42,0.6);
+  backdrop-filter: blur(4px);
+  display: flex; align-items: center; justify-content: center;
+  padding: 1rem;
+}
+
+.scanner-modal-box {
+  background: #fff; border-radius: 12px;
+  width: 100%; max-width: 420px;
+  overflow: hidden;
+  box-shadow: 0 10px 25px rgba(0,0,0,0.15);
+}
+
+.scanner-modal-header {
+  padding: 0.875rem 1.25rem;
+  display: flex; align-items: center; justify-content: space-between;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+#scanner-reader-wrap {
+  position: relative;
+  background: #0f172a;
+  min-height: 250px;
+}
+
+.scanner-crosshair {
+  position: absolute; inset: 0; pointer-events: none; z-index: 10;
+  display: flex; align-items: center; justify-content: center;
+}
+.scanner-crosshair::before {
+  content: '';
+  width: 200px; height: 140px;
+  border: 2px solid #6366f1;
+  border-radius: 8px;
+  box-shadow: 0 0 0 2000px rgba(15,23,42,0.6);
+}
+
+.scanner-line {
+  position: absolute;
+  left: 50%; transform: translateX(-50%);
+  width: 180px; height: 2px;
+  background: #6366f1;
+  animation: scanLine 2s ease infinite;
+  z-index: 11;
+}
+@keyframes scanLine {
+  0%   { top: calc(50% - 65px); opacity: 1; }
+  100% { top: calc(50% + 65px); opacity: 0.3; }
+}
+
+/* ── Data Tables ───────────────────────────────────────── */
+.data-table { width: 100%; border-collapse: collapse; font-size: 0.8125rem; }
+.data-table th {
+  background: #f8fafc;
+  padding: 9px 12px; text-align: left;
+  font-size: 0.72rem; font-weight: 600; color: #64748b;
+  text-transform: uppercase; letter-spacing: .04em;
+  border-bottom: 1px solid #e2e8f0; white-space: nowrap;
+}
+.data-table td {
+  padding: 10px 12px;
+  border-bottom: 1px solid #f1f5f9;
+  vertical-align: middle;
+}
+.data-table tbody tr:hover { background: #f8fafc; }
+.data-table tbody tr:last-child td { border-bottom: none; }
+
+/* ── Modal Backdrop ────────────────────────────────────── */
+.modal-backdrop {
+  position: fixed; inset: 0; z-index: 800;
+  background: rgba(15,23,42,0.5);
+  display: flex; align-items: center; justify-content: center;
+  padding: 1rem;
+}
+.modal-box {
+  background: #fff; border-radius: 10px;
+  width: 100%; max-width: 500px;
+  max-height: 90vh; overflow-y: auto;
+  box-shadow: 0 10px 25px rgba(0,0,0,0.12);
+  border: 1px solid #e2e8f0;
+}
+.modal-header {
+  padding: 1rem 1.25rem;
+  border-bottom: 1px solid #e2e8f0;
+  display: flex; align-items: center; justify-content: space-between;
+}
+.modal-body { padding: 1.25rem; display: flex; flex-direction: column; gap: 0.875rem; }
+.modal-footer {
+  padding: 0.875rem 1.25rem;
+  border-top: 1px solid #e2e8f0;
+  display: flex; gap: 0.5rem; justify-content: flex-end;
+}
+
+/* ── Form Elements ─────────────────────────────────────── */
+.form-input, .form-select, .form-textarea {
+  width: 100%; padding: 8px 12px;
+  background: #fff; color: #0f172a;
+  border: 1px solid #cbd5e1; border-radius: 6px;
+  font-family: inherit; font-size: 0.8125rem;
+  outline: none; transition: border-color 0.15s, box-shadow 0.15s;
+}
+.form-input:focus, .form-select:focus, .form-textarea:focus {
+  border-color: #4f46e5;
+  box-shadow: 0 0 0 2px rgba(79,70,229,0.1);
+}
+.form-label { font-size: 0.78rem; font-weight: 600; color: #475569; display: block; margin-bottom: 0.25rem; }
+.form-textarea { resize: vertical; min-height: 70px; }
+
+/* ── Flat Buttons ──────────────────────────────────────── */
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 0.375rem;
+  padding: 8px 14px; border-radius: 6px; border: 1px solid transparent;
+  font-family: inherit; font-size: 0.8125rem; font-weight: 500;
+  cursor: pointer; transition: background 0.15s, border-color 0.15s, color 0.15s;
+  white-space: nowrap; min-height: 38px;
+}
+.btn-primary {
+  background: #4f46e5; color: #fff; border-color: #4338ca;
+  box-shadow: 0 1px 2px rgba(0,0,0,0.05);
+}
+.btn-primary:hover { background: #4338ca; }
+.btn-success {
+  background: #059669; color: #fff; border-color: #047857;
+  box-shadow: 0 1px 2px rgba(0,0,0,0.05);
+}
+.btn-success:hover { background: #047857; }
+.btn-danger {
+  background: #dc2626; color: #fff; border-color: #b91c1c;
+}
+.btn-danger:hover { background: #b91c1c; }
+.btn-secondary {
+  background: #fff; color: #334155; border-color: #cbd5e1;
+  box-shadow: 0 1px 2px rgba(0,0,0,0.04);
+}
+.btn-secondary:hover { background: #f8fafc; color: #0f172a; border-color: #94a3b8; }
+.btn-ghost {
+  background: transparent; color: #64748b; border-color: transparent;
+}
+.btn-ghost:hover { background: #f1f5f9; color: #0f172a; }
+.btn-icon { padding: 6px; width: 34px; height: 34px; min-height: 34px; }
+.btn-lg { padding: 10px 18px; font-size: 0.875rem; min-height: 42px; }
+.btn-full { width: 100%; }
+.btn:disabled { opacity: 0.45; cursor: not-allowed; transform: none !important; }
+
+/* ── Cart / Checkout ───────────────────────────────────── */
+.cart-item-row { transition: background 0.15s; }
+
+/* ── Student Verified Card (Flat clean aesthetic) ──────── */
+.student-verified-card {
+  border: 1px solid #e2e8f0;
+  background: #f8fafc;
+  border-radius: 8px; padding: 0.875rem 1rem;
+  display: flex; align-items: center; gap: 0.875rem;
+}
+
+/* ── Condition Selector ────────────────────────────────── */
+.condition-btn {
+  flex: 1; padding: 10px 8px; border-radius: 6px;
+  border: 1px solid #e2e8f0; background: #fff;
+  font-family: inherit; font-size: 0.75rem; font-weight: 600;
+  color: #64748b; cursor: pointer; transition: all 0.15s;
+  text-align: center; min-height: 40px;
+}
+.condition-btn:hover { border-color: #cbd5e1; color: #334155; }
+.cond-good.selected    { border-color: #a7f3d0; background: #ecfdf5; color: #047857; }
+.cond-damaged.selected { border-color: #fde68a; background: #fffbeb; color: #b45309; }
+.cond-missing.selected { border-color: #fecaca; background: #fef2f2; color: #b91c1c; }
+
+/* ── Toast ─────────────────────────────────────────────── */
+#toast-stack {
+  position: fixed; bottom: 1.25rem; right: 1.25rem; z-index: 9999;
+  display: flex; flex-direction: column; gap: 0.5rem;
+}
+.toast {
+  background: #1e293b; color: #f8fafc;
+  border-radius: 6px; padding: 10px 14px;
+  font-size: 0.8125rem; font-weight: 500;
+  box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+  display: flex; align-items: center; gap: 0.5rem;
+  border-left: 3px solid #6366f1;
+  max-width: 360px;
+}
+.toast-success { border-left-color: #10b981; }
+.toast-error   { border-left-color: #f43f5e; }
+.toast-warning { border-left-color: #f59e0b; }
+
+/* ── Stat Card ─────────────────────────────────────────── */
+.stat-card { border-radius: 8px; padding: 1rem 1.2rem; position: relative; overflow: hidden; }
+
+/* ── CSV Drop Zone ─────────────────────────────────────── */
+.drop-zone {
+  border: 1.5px dashed #cbd5e1;
+  border-radius: 8px; padding: 1.5rem;
+  text-align: center; cursor: pointer;
+  transition: all 0.15s; color: #64748b; background: #fff;
+}
+.drop-zone:hover, .drop-zone.drag-over {
+  border-color: #4f46e5; background: #f8fafc; color: #4338ca;
+}
+
+/* ── QR Asset Label Print Grid (Modal UI) ───────────────── */
+.label-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 10px;
+}
+.label-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border: 1px solid #e2e8f0;
+  border-radius: 6px;
+  padding: 10px;
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s;
+  background: #fff;
+  position: relative;
+  text-align: left;
+}
+.label-card:hover {
+  border-color: #94a3b8;
+}
+.label-card.selected {
+  border-color: #4f46e5;
+  background: #f8fafc;
+}
+.label-card .label-qr-wrap {
+  width: 64px;
+  height: 64px;
+  flex-shrink: 0;
+  background: #fff;
+  border: 1px solid #e2e8f0;
+  border-radius: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2px;
+}
+.label-card img {
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+  display: block;
+}
+.label-card .label-info {
+  flex: 1;
+  min-width: 0;
+}
+.label-check-box {
+  width: 16px;
+  height: 16px;
+  border: 1.5px solid #cbd5e1;
+  border-radius: 3px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  background: #fff;
+  color: #fff;
+  font-size: 10px;
+  transition: all 0.15s;
+}
+.label-card.selected .label-check-box {
+  background: #4f46e5;
+  border-color: #4f46e5;
+}
+
+/* ── Student Borrower ID Badge (Wallet-sized) ────────────── */
+.student-badge-card {
+  width: 320px;
+  height: 195px;
+  background: #fff;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  box-shadow: 0 1px 3px rgba(0,0,0,0.06);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  margin: 0 auto;
+  box-sizing: border-box;
+}
+.badge-card-header {
+  background: #1e293b;
+  color: #fff;
+  padding: 6px 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.badge-card-header .title {
+  font-size: 8pt;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+.badge-card-header .ay {
+  font-size: 7pt;
+  color: #94a3b8;
+}
+.badge-card-body {
+  flex: 1;
+  padding: 10px 12px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: #fff;
+}
+.badge-card-info {
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+}
+.badge-card-info .name {
+  font-size: 11pt;
+  font-weight: 700;
+  color: #0f172a;
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.badge-card-info .id-num {
+  font-family: monospace;
+  font-size: 9.5pt;
+  font-weight: 700;
+  color: #4f46e5;
+  margin-top: 2px;
+}
+.badge-card-info .dept {
+  font-size: 8pt;
+  color: #475569;
+  font-weight: 500;
+  margin-top: 3px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.badge-card-info .role {
+  font-size: 6.5pt;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #059669;
+  font-weight: 600;
+  margin-top: 4px;
+}
+.badge-card-qr {
+  width: 84px;
+  height: 84px;
+  flex-shrink: 0;
+  border: 1px solid #e2e8f0;
+  border-radius: 4px;
+  padding: 2px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.badge-card-qr img {
+  width: 80px;
+  height: 80px;
+  display: block;
+  image-rendering: pixelated;
+}
+.badge-card-footer {
+  background: #f8fafc;
+  border-top: 1px solid #e2e8f0;
+  padding: 4px 12px;
+  font-size: 6.5pt;
+  color: #64748b;
+  text-align: center;
+  letter-spacing: 0.02em;
+}
+
+/* ── Mobile Responsive ─────────────────────────────────── */
+@media (max-width: 768px) {
+  #sidebar { transform: translateX(-100%); }
+  #sidebar.open { transform: translateX(0); }
+  #sidebar-overlay.open { display: block; }
+  #main-wrapper { margin-left: 0; padding-bottom: 70px; }
+  #mobile-bottom-nav { display: flex; }
+}
+
+@media (min-width: 769px) {
+  #mobile-bottom-nav { display: none; }
+  #hamburger-btn { display: none; }
+}
+
+/* ── Mobile Bottom Nav ─────────────────────────────────── */
+#mobile-bottom-nav {
+  position: fixed; bottom: 0; left: 0; right: 0;
+  height: 56px; background: #fff;
+  border-top: 1px solid #e2e8f0;
+  z-index: 150;
+  align-items: stretch;
+  box-shadow: 0 -2px 8px rgba(0,0,0,0.04);
+}
+.mob-nav-btn {
+  flex: 1; display: flex; flex-direction: column;
+  align-items: center; justify-content: center; gap: 2px;
+  background: transparent; border: none;
+  font-family: inherit; font-size: 0.65rem; font-weight: 500;
+  color: #64748b; cursor: pointer;
+  min-height: 44px;
+}
+.mob-nav-btn .icon { font-size: 1.15rem; }
+.mob-nav-btn.active { color: #4f46e5; font-weight: 600; }
+
+/* ── Section Headings ──────────────────────────────────── */
+.section-title { font-size: 1.15rem; font-weight: 700; color: #1e293b; letter-spacing: -0.01em; }
+.section-sub   { font-size: 0.8125rem; color: #64748b; margin-top: 0.15rem; }
+
+/* ── Overdue Row Highlight ─────────────────────────────── */
+.overdue-row { background: #fff7f7 !important; }
+.overdue-row:hover { background: #fee2e2 !important; }
+
+/* ── Loading Spinner ───────────────────────────────────── */
+.spinner {
+  width: 20px; height: 20px;
+  border: 2px solid #e2e8f0; border-top-color: #4f46e5;
+  border-radius: 50%; animation: spin 0.7s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* ═══════════════════════════════════════════════════
+   PRINT STYLES — Asset Stickers & Student Passes
+   ═══════════════════════════════════════════════════ */
+@media print {
+  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+
+  body, html { background: #fff !important; }
+
+  #sidebar, #topbar, #toast-stack, #scanner-modal,
+  .modal-backdrop, #mobile-bottom-nav,
+  .no-print, button, .btn { display: none !important; }
+
+  #main-wrapper { margin-left: 0 !important; padding: 0 !important; }
+  .tab-section { display: none !important; }
+
+  /* Asset Stickers Sheet */
+  #print-sheet {
+    display: grid !important;
+    grid-template-columns: repeat(2, 330px);
+    gap: 10px;
+    padding: 10px;
+    background: #fff;
+  }
+
+  .print-label-sticker {
+    width: 330px;
+    height: 115px;
+    border: 1px dashed #94a3b8; /* clean 1px hairline border for cutting guides */
+    border-radius: 4px;
+    padding: 8px 12px;
+    background: #fff;
+    page-break-inside: avoid;
+    box-sizing: border-box;
+    display: flex !important;
+    flex-direction: row;
+    align-items: center;
+    gap: 12px;
+  }
+  .sticker-qr {
+    width: 90px;
+    height: 90px;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .sticker-qr img {
+    width: 90px;
+    height: 90px;
+    image-rendering: pixelated;
+    display: block;
+  }
+  .sticker-info {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    text-align: left;
+  }
+  .sticker-dept {
+    font-size: 6.5pt;
+    font-weight: 700;
+    color: #475569;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    margin-bottom: 2px;
+  }
+  .sticker-tag {
+    font-family: monospace;
+    font-size: 13pt;
+    font-weight: 800;
+    color: #0f172a;
+    line-height: 1.1;
+    margin-bottom: 2px;
+  }
+  .sticker-name {
+    font-size: 8.5pt;
+    font-weight: 600;
+    color: #1e293b;
+    line-height: 1.2;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .sticker-meta {
+    font-size: 6.5pt;
+    color: #64748b;
+    margin-top: 2px;
+    font-family: monospace;
+  }
+
+  /* Student Badges Sheet */
+  #badge-print-sheet {
+    display: grid !important;
+    grid-template-columns: repeat(2, 330px);
+    gap: 12px;
+    padding: 12px;
+    background: #fff;
+  }
+  #badge-print-sheet .student-badge-card {
+    border: 1px dashed #94a3b8; /* cutting guide */
+    box-shadow: none;
+    page-break-inside: avoid;
+  }
+
+  @page { size: A4; margin: 10mm; }
+}
+
+/* ── Login Modal ─────────────────────────────────────────── */
+.btn-full { width: 100%; justify-content: center; }
+
+@keyframes shake {
+  0%, 100% { transform: translateX(0); }
+  15%       { transform: translateX(-6px); }
+  30%       { transform: translateX(6px); }
+  45%       { transform: translateX(-4px); }
+  60%       { transform: translateX(4px); }
+  75%       { transform: translateX(-2px); }
+  90%       { transform: translateX(2px); }
+}
+.shake { animation: shake 0.5s ease; }
+
+/* ── Topbar Profile ──────────────────────────────────────── */
+#topbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: nowrap;
+  gap: 0.5rem;
+}
+
+#topbar-profile .btn-ghost.btn-icon {
+  width: 2rem; height: 2rem;
+  font-size: 1rem;
+}
+

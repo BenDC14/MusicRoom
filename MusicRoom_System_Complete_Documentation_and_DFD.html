@@ -1,0 +1,2160 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>MusicRoom — System Documentation & Data Flow Diagram (DFD) Report</title>
+  <style>
+    /* ── Print & Academic Styling Variables ── */
+    :root {
+      --primary-navy: #0f172a;
+      --secondary-slate: #1e293b;
+      --accent-blue: #0284c7;
+      --accent-cyan: #06b6d4;
+      --accent-teal: #0d9488;
+      --accent-emerald: #059669;
+      --accent-amber: #d97706;
+      --accent-rose: #e11d48;
+      --surface-light: #f8fafc;
+      --border-color: #cbd5e1;
+      --border-dark: #334155;
+      --text-main: #0f172a;
+      --text-muted: #64748b;
+      --code-bg: #f1f5f9;
+      --font-serif: "Times New Roman", Times, Georgia, serif;
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      --font-mono: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, Courier, monospace;
+    }
+
+    @media print {
+      body {
+        font-size: 10.5pt;
+        line-height: 1.45;
+        background: #ffffff !important;
+        color: #000000 !important;
+      }
+      .page-break {
+        page-break-before: always;
+      }
+      .no-print {
+        display: none !important;
+      }
+      .container {
+        max-width: 100% !important;
+        padding: 0 !important;
+        margin: 0 !important;
+      }
+      .card, .table-container, .dfd-container {
+        box-shadow: none !important;
+        border: 1px solid #94a3b8 !important;
+      }
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: var(--font-sans);
+      background-color: #f1f5f9;
+      color: var(--text-main);
+      line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .container {
+      max-width: 1040px;
+      margin: 2rem auto;
+      background: #ffffff;
+      padding: 3.5rem 4rem;
+      border-radius: 8px;
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
+      border: 1px solid #e2e8f0;
+    }
+
+    /* ── Document Cover / Academic Header ── */
+    .cover-header {
+      text-align: center;
+      border-bottom: 3px double var(--secondary-slate);
+      padding-bottom: 2.5rem;
+      margin-bottom: 2.5rem;
+    }
+
+    .institution-tag {
+      font-size: 0.85rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.15em;
+      color: var(--accent-blue);
+      margin-bottom: 0.5rem;
+    }
+
+    .doc-title {
+      font-size: 2.25rem;
+      font-weight: 800;
+      color: var(--primary-navy);
+      line-height: 1.25;
+      margin-bottom: 0.75rem;
+    }
+
+    .doc-subtitle {
+      font-size: 1.2rem;
+      font-weight: 500;
+      color: var(--secondary-slate);
+      margin-bottom: 1.5rem;
+    }
+
+    .meta-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 1rem;
+      margin-top: 1.5rem;
+      padding: 1rem;
+      background: var(--surface-light);
+      border-radius: 6px;
+      border: 1px solid var(--border-color);
+      text-align: left;
+      font-size: 0.85rem;
+    }
+
+    .meta-item strong {
+      display: block;
+      color: var(--text-muted);
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      margin-bottom: 0.2rem;
+    }
+
+    /* ── Typography & Headings ── */
+    h1, h2, h3, h4 {
+      color: var(--primary-navy);
+      font-weight: 700;
+      margin-top: 2.25rem;
+      margin-bottom: 1rem;
+    }
+
+    h1 {
+      font-size: 1.6rem;
+      border-bottom: 2px solid var(--accent-blue);
+      padding-bottom: 0.4rem;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    h2 {
+      font-size: 1.3rem;
+      border-left: 4px solid var(--accent-cyan);
+      padding-left: 0.75rem;
+    }
+
+    h3 {
+      font-size: 1.1rem;
+      color: var(--secondary-slate);
+    }
+
+    p {
+      margin-bottom: 1rem;
+      text-align: justify;
+      color: #334155;
+    }
+
+    ul, ol {
+      margin-left: 1.5rem;
+      margin-bottom: 1.25rem;
+      color: #334155;
+    }
+
+    li {
+      margin-bottom: 0.4rem;
+    }
+
+    /* ── Callouts & Cards ── */
+    .callout {
+      padding: 1rem 1.25rem;
+      border-radius: 6px;
+      margin: 1.25rem 0;
+      font-size: 0.92rem;
+      border-left: 4px solid;
+    }
+
+    .callout-info {
+      background: #f0f9ff;
+      border-color: var(--accent-blue);
+      color: #0369a1;
+    }
+
+    .callout-warning {
+      background: #fffbeb;
+      border-color: var(--accent-amber);
+      color: #b45309;
+    }
+
+    .callout-success {
+      background: #f0fdf4;
+      border-color: var(--accent-emerald);
+      color: #15803d;
+    }
+
+    .callout-danger {
+      background: #fff1f2;
+      border-color: var(--accent-rose);
+      color: #be123c;
+    }
+
+    /* ── Data Tables ── */
+    .table-container {
+      width: 100%;
+      overflow-x: auto;
+      margin: 1.25rem 0 2rem 0;
+      border: 1px solid var(--border-color);
+      border-radius: 6px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.88rem;
+      text-align: left;
+    }
+
+    thead th {
+      background-color: #0f172a;
+      color: #ffffff;
+      padding: 0.75rem 1rem;
+      font-weight: 600;
+      letter-spacing: 0.03em;
+      border-bottom: 1px solid var(--border-dark);
+    }
+
+    tbody td {
+      padding: 0.65rem 1rem;
+      border-bottom: 1px solid #e2e8f0;
+      color: #1e293b;
+      vertical-align: top;
+    }
+
+    tbody tr:nth-child(even) {
+      background-color: #f8fafc;
+    }
+
+    tbody tr:hover {
+      background-color: #f1f5f9;
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 0.2rem 0.5rem;
+      border-radius: 4px;
+      font-size: 0.75rem;
+      font-weight: 600;
+      font-family: var(--font-mono);
+      text-transform: uppercase;
+    }
+
+    .badge-admin { background: #e0e7ff; color: #4338ca; }
+    .badge-custodian { background: #e0f2fe; color: #0369a1; }
+    .badge-good { background: #dcfce7; color: #15803d; }
+    .badge-damaged { background: #fee2e2; color: #b91c1c; }
+    .badge-missing { background: #fef3c7; color: #b45309; }
+    .badge-available { background: #ecfdf5; color: #047857; }
+    .badge-borrowed { background: #f5f3ff; color: #6d28d9; }
+    .badge-maintenance { background: #fff7ed; color: #c2410c; }
+
+    /* ── Code Blocks & Monospace ── */
+    code {
+      font-family: var(--font-mono);
+      background: var(--code-bg);
+      color: #0f172a;
+      padding: 0.15rem 0.35rem;
+      border-radius: 4px;
+      font-size: 0.85em;
+      border: 1px solid #e2e8f0;
+    }
+
+    pre {
+      background: #0f172a;
+      color: #e2e8f0;
+      padding: 1.25rem;
+      border-radius: 6px;
+      overflow-x: auto;
+      font-family: var(--font-mono);
+      font-size: 0.85rem;
+      line-height: 1.5;
+      margin: 1.25rem 0;
+    }
+
+    /* ── DFD Diagram Canvas (SVG Styling) ── */
+    .dfd-container {
+      background: #ffffff;
+      border: 1px solid var(--border-color);
+      border-radius: 8px;
+      padding: 1.5rem;
+      margin: 1.5rem 0 2rem 0;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+      text-align: center;
+    }
+
+    .dfd-title {
+      font-weight: 700;
+      font-size: 0.95rem;
+      color: var(--secondary-slate);
+      margin-bottom: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    .dfd-caption {
+      font-size: 0.82rem;
+      color: var(--text-muted);
+      margin-top: 0.75rem;
+      font-style: italic;
+    }
+
+    /* ── Two-Column Architecture Grid ── */
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 1.5rem;
+      margin: 1.5rem 0;
+    }
+
+    .card {
+      background: var(--surface-light);
+      border: 1px solid var(--border-color);
+      border-radius: 6px;
+      padding: 1.25rem;
+    }
+
+    .card h4 {
+      margin-top: 0;
+      margin-bottom: 0.5rem;
+      color: var(--primary-navy);
+      font-size: 1rem;
+      display: flex;
+      align-items: center;
+      gap: 0.4rem;
+    }
+
+    .card p {
+      font-size: 0.88rem;
+      margin-bottom: 0.5rem;
+    }
+
+    /* ── Section Dividers ── */
+    hr.divider {
+      border: none;
+      height: 1px;
+      background: var(--border-color);
+      margin: 2.5rem 0;
+    }
+
+    .toc {
+      background: var(--surface-light);
+      border: 1px solid var(--border-color);
+      border-radius: 6px;
+      padding: 1.5rem 2rem;
+      margin: 2rem 0;
+    }
+
+    .toc h3 {
+      margin-top: 0;
+      margin-bottom: 1rem;
+      font-size: 1.1rem;
+      color: var(--primary-navy);
+    }
+
+    .toc ul {
+      list-style-type: none;
+      margin-left: 0;
+    }
+
+    .toc li {
+      margin-bottom: 0.5rem;
+      font-size: 0.92rem;
+    }
+
+    .toc a {
+      color: var(--accent-blue);
+      text-decoration: none;
+      font-weight: 500;
+    }
+
+    .toc a:hover {
+      text-decoration: underline;
+    }
+  </style>
+</head>
+<body>
+
+<div class="container">
+
+  <!-- ═══════════════════════════════════════════════════════════════════════════ -->
+  <!-- 1. ACADEMIC CAPSTONE COVER & TITLE                                          -->
+  <!-- ═══════════════════════════════════════════════════════════════════════════ -->
+  <header class="cover-header">
+    <div class="institution-tag">Academic Capstone Project & Formal Defense Documentation</div>
+    <h1 class="doc-title" style="border:none; justify-content:center;">MusicRoom Terminal</h1>
+    <div class="doc-subtitle">Full-Stack QR-Based Musical Instrument Inventory &amp; Borrowing Management System</div>
+    
+    <div class="meta-grid">
+      <div class="meta-item">
+        <strong>Document Type</strong>
+        System Architecture &amp; DFD Report
+      </div>
+      <div class="meta-item">
+        <strong>Software Version</strong>
+        v3.2.0 (10-Process Gane &amp; Sarson Decomposition &amp; 6 Relational Data Stores)</div>
+      <div class="meta-item">
+        <strong>Backend Architecture</strong>
+        Node.js / Express / SQLite (WAL)
+      </div>
+      <div class="meta-item">
+        <strong>Security Level</strong>
+        Role-Based Access Control (RBAC)
+      </div>
+    </div>
+  </header>
+
+  <!-- ═══════════════════════════════════════════════════════════════════════════ -->
+  <!-- TABLE OF CONTENTS                                                           -->
+  <!-- ═══════════════════════════════════════════════════════════════════════════ -->
+  <nav class="toc">
+    <h3>Table of Contents</h3>
+    <ul>
+      <li><a href="#sec-executive-summary">1.0 Executive Summary &amp; Project Overview</a></li>
+      <li><a href="#sec-system-architecture">2.0 System Architecture &amp; Technology Stack</a></li>
+      <li><a href="#sec-rbac-security">3.0 Role-Based Access Control (RBAC) &amp; Security Engineering</a>
+        <ul>
+          <li><a href="#sec-rbac-matrix">3.3 Role Permission Matrix</a></li>
+          <li><a href="#sec-account-security">3.4 Account Security Safeguards &amp; Mutation Integrity</a></li>
+        </ul>
+      </li>
+      <li><a href="#sec-dfd-specification">4.0 Data Flow Diagram (DFD) Specification (Level 0 &amp; Level 1)</a>
+        <ul>
+          <li><a href="#sec-dfd-level0">4.1 DFD Level 0: Context Diagram (Dual Operational Entities)</a></li>
+          <li><a href="#sec-dfd-level1">4.2 DFD Level 1: 10-Process Gane &amp; Sarson Functional Decomposition</a></li>
+          <li><a href="#sec-dfd-processes">4.3 Textual Breakdown of the 10 Authoritative Functional Processes</a></li>
+        </ul>
+      </li>
+      <li><a href="#sec-data-stores">5.0 Data Store Specifications &amp; Data Dictionary</a></li>
+      <li><a href="#sec-core-modules">6.0 Core Functional Modules &amp; Operational Workflows</a></li>
+      <li><a href="#sec-rest-api">7.0 Comprehensive REST API Route Reference</a></li>
+      <li><a href="#sec-defense-summary">8.0 Capstone Defense Evaluation &amp; Maintenance Protocol</a></li>
+    </ul>
+  </nav>
+
+  <!-- ═══════════════════════════════════════════════════════════════════════════ -->
+  <!-- 1.0 EXECUTIVE SUMMARY & PROJECT OVERVIEW                                    -->
+  <!-- ═══════════════════════════════════════════════════════════════════════════ -->
+  <section id="sec-executive-summary">
+    <h1>1.0 Executive Summary &amp; Project Overview</h1>
+    
+    <h2>1.1 Problem Statement: The Vulnerabilities of Manual Paper Logbooks</h2>
+    <p>
+      Academic music departments, conservatory instrument vaults, and university ensembles manage substantial collections of high-value musical assets, including brass horns, delicate woodwinds, string instruments, and percussion units. Historically, custody transactions have relied on traditional manual paper logbooks. Field investigation into institutional music room operations reveals systemic operational vulnerabilities:
+    </p>
+    <ul>
+      <li><strong>Illegible Handwriting &amp; Identity Spoofing:</strong> Borrowers frequently write incorrect or illegible student identification numbers, making accountability impossible when items go missing or suffer concealed damage.</li>
+      <li><strong>Excessive Transaction Latency:</strong> Manual verification of item serial numbers and pen-and-paper loan logging creates bottlenecks during band rehearsals and class transitions, often exceeding 3 to 5 minutes per student transaction.</li>
+      <li><strong>Undetected Equipment Attrition &amp; Unaudited Damage:</strong> Instruments returned with unrecorded mechanical defects (e.g., bent keys, broken bridges, loose pads) cannot be traced to the specific borrower responsible because custody history is fragmented across hundreds of physical pages.</li>
+      <li><strong>Lack of Real-Time Inventory Visibility:</strong> Music directors and custodians lack an instantaneous metric of available vs. borrowed assets, resulting in duplicate reservations, misplaced instruments, and unmonitored overdue loans.</li>
+    </ul>
+
+    <h2>1.2 Project Purpose &amp; Core Objectives</h2>
+    <p>
+      The <strong>MusicRoom Terminal</strong> was engineered as an enterprise-grade, client-server web solution that replaces manual paper ledgers with an optical 2D Quick Response (QR) code workflow. By integrating real-time camera scanning, student directory integration, and an atomic transactional SQLite engine, the system achieves the following quantifiable objectives:
+    </p>
+    <ol>
+      <li><strong>Sub-15-Second Checkout Workflow:</strong> Achieve rapid custody assignment through a streamlined dual-scan sequence (Student QR Badge followed by Instrument Asset QR Tags).</li>
+      <li><strong>Single-Scan Immediate Return Desk:</strong> Enable custodians to scan any returning instrument tag, instantly pulling borrower identity, loan timestamps, and overdue status, followed by physical condition grading (Good, Damaged, Missing).</li>
+      <li><strong>100% Audit Traceability:</strong> Ensure complete historical logging of all custody events, custodian handlers, checkout purposes, and return condition assessments via persistent database relations.</li>
+      <li><strong>Zero-Dependency Lightweight Deployment:</strong> Operate seamlessly on standard local network workstations, tablets, or mobile devices without cloud subscription lock-in, external database servers, or complex server administration.</li>
+    </ol>
+
+    <h2>1.3 Platform Scope &amp; Boundaries</h2>
+    <p>
+      The system encompasses full lifecycle management of musical inventory within the educational department boundary:
+    </p>
+    <div class="table-container">
+      <table>
+        <thead>
+          <tr>
+            <th>Module Boundary</th>
+            <th>Included Capabilities</th>
+            <th>Deliberate System Exclusions</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>Asset Tracking</strong></td>
+            <td>Registration, categorization, serial tracking, QR code sticker generation (error correction 'H'), physical condition tracking (Good, Fair, Damaged), lifecycle state management (Available, Borrowed, Maintenance, Missing).</td>
+            <td>External monetary depreciation schedules, vendor procurement billing, and GPS-based physical telemetry.</td>
+          </tr>
+          <tr>
+            <td><strong>Student Roster</strong></td>
+            <td>Unique student identification, organization/department tagging, emergency contact numbers, suspension status toggling, and CSV batch roster importing.</td>
+            <td>Grade point average tracking, university registrar fee collection, and general academic scoring.</td>
+          </tr>
+          <tr>
+            <td><strong>Circulation Desk</strong></td>
+            <td>Dual-scan checkout cart, auto-calculated return dates, single-scan return processing with condition evaluation, overdue flags, and live dashboard metrics.</td>
+            <td>Automated physical gate turnstiles or RFID electromagnetic anti-theft hardware gates.</td>
+          </tr>
+          <tr>
+            <td><strong>Administration</strong></td>
+            <td>Custodian account creation, bcrypt password hashing, session lifecycle control, inventory CRUD operations, and multi-label printable sheet generation.</td>
+            <td>Multi-tenant SaaS federation across unrelated universities (designed for local departmental resilience).</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <hr class="divider">
+
+  <!-- ═══════════════════════════════════════════════════════════════════════════ -->
+  <!-- 2.0 SYSTEM ARCHITECTURE & TECHNOLOGY STACK                                  -->
+  <!-- ═══════════════════════════════════════════════════════════════════════════ -->
+  <section id="sec-system-architecture">
+    <h1>2.0 System Architecture &amp; Technology Stack</h1>
+    
+    <h2>2.1 Client-Server Decoupled Architectural Pattern</h2>
+    <p>
+      The MusicRoom Terminal utilizes a decoupled client-server architecture. The frontend application runs as a responsive Single Page Application (SPA) inside the client browser, communicating exclusively with the backend via stateless, asynchronous RESTful HTTP endpoints utilizing structured JSON payloads. This guarantees strict separation of concerns, rapid UI rendering, and modular backend extensibility.
+    </p>
+
+    <div class="grid-2">
+      <div class="card">
+        <h4>🖥️ Client Presentation Layer</h4>
+        <p><strong>Technologies:</strong> Vanilla HTML5, CSS3 Custom Properties (Dark Glassmorphism Design System), Modular ES6+ JavaScript.</p>
+        <p><strong>QR Engine:</strong> <code>html5-qrcode (v2.3.8)</code> for hardware camera stream decoding; <code>qrcode.js</code> for canvas/SVG barcode rendering.</p>
+        <p><strong>State Handling:</strong> Event-driven asynchronous module pattern (<code>App</code>, <code>CheckoutModule</code>, <code>ReturnModule</code>, <code>InventoryModule</code>, <code>StudentsModule</code>, <code>LoansModule</code>).</p>
+      </div>
+      <div class="card">
+        <h4>⚙️ Server &amp; Database Layer</h4>
+        <p><strong>Runtime:</strong> Node.js (v18.x+) with Express.js (v4.x) web framework bound to <code>0.0.0.0:3000</code> for LAN-wide availability.</p>
+        <p><strong>Session Engine:</strong> <code>express-session</code> with secure HTTP-only cookies and rolling 8-hour session lifetime.</p>
+        <p><strong>Database:</strong> SQLite3 powered by <code>better-sqlite3</code> running in synchronous Write-Ahead Logging (WAL) journaling mode.</p>
+      </div>
+    </div>
+
+    <h2>2.2 Backend Modular REST API Architecture</h2>
+    <p>
+      The backend is structured into specialized controller routers mounted onto express root mount points:
+    </p>
+    <ul>
+      <li><code>/api/auth</code> (<strong>routes/auth.js</strong>): Handles credential verification, session creation, authentication checks (<code>/api/auth/me</code>), custodian account registration, and secure termination.</li>
+      <li><code>/api/students</code> (<strong>routes/students.js</strong>): Manages student directory queries, QR barcode lookup, manual registration, suspension toggles, and streaming multipart CSV batch imports.</li>
+      <li><code>/api/instruments</code> (<strong>routes/instruments.js</strong>): Handles physical asset CRUD, status queries, dashboard aggregation metrics, category indexing, and dynamic QR data-URL generation (single and bulk batch).</li>
+      <li><code>/api/loans</code> (<strong>routes/loans.js</strong>): Orchestrates atomic checkout transactions, single-item returns with condition evaluation, active loan monitoring with overdue flags, and paginated audit history.</li>
+    </ul>
+
+    <h2>2.3 Database Engine Design: SQLite with Write-Ahead Logging (WAL)</h2>
+    <p>
+      To balance zero-maintenance file-based portability with concurrent performance, the database employs <strong>better-sqlite3</strong> with critical engine pragmas:
+    </p>
+    <pre><code>// database/db.js Engine Configuration
+const db = new Database(DB_PATH);
+
+// 1. Enable Write-Ahead Logging (WAL) mode for concurrent reads during active writes
+db.pragma('journal_mode = WAL');
+
+// 2. Enforce strict relational referential integrity across all tables
+db.pragma('foreign_keys = ON');</code></pre>
+    
+    <div class="callout callout-info">
+      <strong>Engineering Rationale for WAL Mode:</strong> Standard SQLite file locking blocks all readers while a transaction writes. In a busy music room where multiple custodians or mobile tablets simultaneously read inventory while checking out instruments, standard mode can encounter <code>SQLITE_BUSY</code> errors. WAL mode permits multiple concurrent readers to read uncontested while an atomic write transaction commits.
+    </div>
+
+    <h2>2.4 Automated Self-Seeding &amp; Cold-Start Resiliency</h2>
+    <p>
+      Upon server initialization (<code>node server.js</code>), <code>database/db.js</code> automatically executes <code>database/schema.sql</code> using <code>db.exec()</code> to create all missing tables and performance indexes. It subsequently queries user, instrument, and student counts. If empty, the engine automatically seeds:
+    </p>
+    <ul>
+      <li><strong>Default Administrator Account:</strong> Username <code>admin</code> with a cryptographically hashed bcrypt password (<code>admin123</code>, 10 rounds), granting immediate access.</li>
+      <li><strong>Standard Inventory Catalog:</strong> 16 baseline instruments across woodwind, brass, strings, percussion, and keyboard categories with unique serials and asset tags (e.g., <code>FLUTE-001</code>, <code>VIOLIN-001</code>, <code>TRUMPET-001</code>).</li>
+      <li><strong>Verified Student Directory:</strong> Sample active student borrowers across various departments (BSIT, University Chorale, Music Club, BSED).</li>
+    </ul>
+  </section>
+
+  <hr class="divider">
+
+  <!-- ═══════════════════════════════════════════════════════════════════════════ -->
+  <!-- 3.0 ROLE-BASED ACCESS CONTROL (RBAC) & SECURITY                             -->
+  <!-- ═══════════════════════════════════════════════════════════════════════════ -->
+  <section id="sec-rbac-security">
+    <h1>3.0 Role-Based Access Control (RBAC) &amp; Security Engineering</h1>
+    
+    <h2>3.1 Authentication Workflow &amp; Session Route Guards</h2>
+    <p>
+      The system implements a standalone authentication workflow designed to isolate unauthorized users from operational desks. All protected API routes pass through modular Express middleware:
+    </p>
+    <pre><code>// routes/auth.js Middleware Verification Pipeline
+function isAuthenticated(req, res, next) {
+  if (req.session && req.session.user) return next();
+  res.status(401).json({ error: 'Authentication required. Active session not found.' });
+}
+
+function isAdmin(req, res, next) {
+  if (req.session.user && req.session.user.role === 'admin') return next();
+  res.status(403).json({ error: 'Forbidden. Administrator privileges required.' });
+}</code></pre>
+
+    <h2>3.2 Cryptographic Hash Verification &amp; Session Lifecycle</h2>
+    <ol>
+      <li><strong>Credential Submission:</strong> The client submits <code>{ username, password }</code> via an asynchronous <code>POST /api/auth/login</code> request.</li>
+      <li><strong>Bcrypt Hash Comparison:</strong> The server executes <code>bcrypt.compareSync(password, user.password_hash)</code>, protecting passwords against rainbow-table attacks and timing vulnerabilities.</li>
+      <li><strong>Session Serialization:</strong> Upon successful validation, the server populates <code>req.session.user</code> with user identity and assigned role (<code>admin</code> or <code>custodian</code>), issuing an encrypted session cookie.</li>
+      <li><strong>Client Route Guard:</strong> During SPA initialization (<code>App.init()</code>), the browser queries <code>GET /api/auth/me</code>. If unauthorized, the viewport immediately hides top navigation and reveals the dedicated login card.</li>
+    </ol>
+
+    <h2>3.3 Role Permission Matrix</h2>
+    <p>
+      Strict separation exists between full administrative oversight and operational circulation desk duties:
+    </p>
+
+    <div class="table-container">
+      <table>
+        <thead>
+          <tr>
+            <th>Functional Operation</th>
+            <th>Administrator (<code>admin</code>)</th>
+            <th>Staff Custodian (<code>custodian</code>)</th>
+            <th>Security Enforcement Layer</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>Dual-Scan Checkout Desk</strong></td>
+            <td><span class="badge badge-good">Granted</span></td>
+            <td><span class="badge badge-good">Granted</span></td>
+            <td>API: <code>isAuthenticated</code></td>
+          </tr>
+          <tr>
+            <td><strong>Single-Scan Return Desk</strong></td>
+            <td><span class="badge badge-good">Granted</span></td>
+            <td><span class="badge badge-good">Granted</span></td>
+            <td>API: <code>isAuthenticated</code></td>
+          </tr>
+          <tr>
+            <td><strong>Return Condition Grading</strong></td>
+            <td><span class="badge badge-good">Granted</span></td>
+            <td><span class="badge badge-good">Granted</span></td>
+            <td>API: <code>isAuthenticated</code></td>
+          </tr>
+          <tr>
+            <td><strong>Active Loan &amp; Overdue Monitor</strong></td>
+            <td><span class="badge badge-good">Granted</span></td>
+            <td><span class="badge badge-good">Granted</span></td>
+            <td>API: <code>isAuthenticated</code></td>
+          </tr>
+          <tr>
+            <td><strong>Student Directory &amp; Status Toggling</strong></td>
+            <td><span class="badge badge-good">Granted</span></td>
+            <td><span class="badge badge-good">Granted</span></td>
+            <td>API: <code>isAuthenticated</code></td>
+          </tr>
+          <tr>
+            <td><strong>CSV Roster Batch Importing</strong></td>
+            <td><span class="badge badge-good">Granted</span></td>
+            <td><span class="badge badge-damaged">Restricted</span></td>
+            <td>UI &amp; API Guarded</td>
+          </tr>
+          <tr>
+            <td><strong>Inventory CRUD (Create/Edit/Delete)</strong></td>
+            <td><span class="badge badge-good">Granted</span></td>
+            <td><span class="badge badge-damaged">Read-Only</span></td>
+            <td>UI Modal Suppression &amp; API Guard</td>
+          </tr>
+          <tr>
+            <td><strong>QR Label Batch Print Sheet Generation</strong></td>
+            <td><span class="badge badge-good">Granted</span></td>
+            <td><span class="badge badge-good">Granted</span></td>
+            <td>API: <code>isAuthenticated</code></td>
+          </tr>
+          <tr>
+            <td><strong>Staff Account Management (Create, Edit Details, Reassign Role, Reset Password)</strong></td>
+            <td><span class="badge badge-good">Granted</span></td>
+            <td><span class="badge badge-damaged">Restricted</span></td>
+            <td>API: <code>isAdmin</code> (403 Forbidden) / <code>PUT /api/users/:id</code></td>
+          </tr>
+          <tr>
+            <td><strong>Self-Service Account Profile &amp; Password Update</strong></td>
+            <td><span class="badge badge-good">Granted</span></td>
+            <td><span class="badge badge-good">Granted</span></td>
+            <td>API: <code>PUT /api/users/profile</code> (Protected via mandatory current password verification)</td>
+          </tr>
+          <tr>
+            <td><strong>System Audit Trail Inspection</strong></td>
+            <td><span class="badge badge-good">Granted</span></td>
+            <td><span class="badge badge-good">Granted</span></td>
+            <td>API: <code>isAuthenticated</code></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  
+    <h2 id="sec-account-security">3.4 Account Security Safeguards &amp; Mutation Integrity</h2>
+    <p>
+      The user management subsystem implements multi-layered security safeguards to maintain institutional accountability and prevent operational paralysis:
+    </p>
+    <ul>
+      <li>
+        <strong>Last Administrator Lockout Prevention:</strong> The system enforces a strict relational check before deleting an administrator (<code>DELETE /api/users/:id</code>) or demoting an administrator to staff role (<code>PUT /api/users/:id</code>). If <code>SELECT COUNT(*) FROM users WHERE role = 'admin'</code> is &le; 1, the mutation is immediately aborted with a <code>400 Bad Request</code> response, guaranteeing that the music department can never accidentally lock itself out of administrative oversight.
+      </li>
+      <li>
+        <strong>Case-Insensitive Username Collision Detection:</strong> During both administrator provisioning and self-service username alterations, the backend checks <code>WHERE LOWER(TRIM(username)) = ? AND id != ?</code>. If another account owns the requested handle, a <code>409 Conflict</code> error is returned, preventing credential ambiguity.
+      </li>
+      <li>
+        <strong>Cryptographic Current Password Verification for Self-Service:</strong> Any operator attempting to modify their profile or rotate their password via <code>PUT /api/users/profile</code> must provide their existing password. The backend verifies the credential against the persistent record; invalid current passwords yield an instant <code>401 Unauthorized</code> response.
+      </li>
+      <li>
+        <strong>Zero-Reload Header Synchronization:</strong> Upon profile modification, the client updates the <code>mr_current_user</code> session in <code>localStorage</code> and triggers <code>App.renderTopbarProfile()</code>, dynamically refreshing operator name initials and handles in the UI without causing full-page reloads or disrupting active desk carts.
+      </li>
+    </ul>
+  </section>
+
+  <hr class="divider">
+
+  <!-- ═══════════════════════════════════════════════════════════════════════════ -->
+  <!-- 4.0 DATA FLOW DIAGRAM (DFD) SPECIFICATION                                   -->
+  <!-- ═══════════════════════════════════════════════════════════════════════════ -->
+  <section id="sec-dfd-specification">
+    <h1>4.0 Data Flow Diagram (DFD) Specification</h1>
+    <p>
+      Data Flow Diagrams illustrate the functional movement, transformation, and storage of data across the MusicRoom system boundary using standard Gane &amp; Sarson / Yourdon notation.
+    </p>
+
+    <!-- ── LEVEL 0 CONTEXT DIAGRAM ── -->
+    <h2 id="sec-dfd-level0">4.1 DFD Level 0: Context Diagram (Dual Operational Entities)</h2>
+    <p>
+      The Context Diagram establishes the formal system boundary. Direct human interaction with the software terminal is strictly restricted to two authorized operational entities: the <strong>Administrator</strong> and the <strong>Staff / Custodian</strong>. Student borrowers are physical counter recipients and do not possess software access or terminal accounts.
+    </p>
+
+    <div class="dfd-container">
+      <div class="dfd-title">Figure 1: MusicRoom DFD Level 0 — Context Diagram (Dual Operator Architecture)</div>
+      
+      <!-- Embedded Vector SVG for DFD Level 0 -->
+      
+      
+      <svg viewBox="0 0 980 460" width="100%" height="auto" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+            <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#0284c7" />
+          </marker>
+          <filter id="shadow" x="-5%" y="-5%" width="110%" height="110%">
+            <feDropShadow dx="0" dy="2" stdDeviation="3" flood-opacity="0.1" />
+          </filter>
+        </defs>
+
+        <!-- Central Core Process 0.0 -->
+        <circle cx="490" cy="230" r="120" fill="#0f172a" stroke="#0284c7" stroke-width="4" filter="url(#shadow)" />
+        <text x="490" y="195" fill="#38bdf8" font-family="-apple-system, sans-serif" font-size="12" font-weight="700" text-anchor="middle">PROCESS 0.0</text>
+        <text x="490" y="220" fill="#ffffff" font-family="-apple-system, sans-serif" font-size="16" font-weight="800" text-anchor="middle">MusicRoom Core</text>
+        <text x="490" y="243" fill="#ffffff" font-family="-apple-system, sans-serif" font-size="14" font-weight="700" text-anchor="middle">Inventory &amp; Circulation</text>
+        <text x="490" y="265" fill="#94a3b8" font-family="-apple-system, sans-serif" font-size="11" text-anchor="middle">(Dual-Operator Terminal System)</text>
+
+        <!-- External Entity 1: Administrator (Left) -->
+        <rect x="30" y="150" width="195" height="150" rx="6" fill="#f8fafc" stroke="#334155" stroke-width="2" filter="url(#shadow)" />
+        <rect x="30" y="150" width="195" height="26" rx="6" fill="#334155" />
+        <text x="127" y="168" fill="#ffffff" font-family="-apple-system, sans-serif" font-size="11" font-weight="700" text-anchor="middle">EXTERNAL ENTITY</text>
+        <text x="127" y="200" fill="#0f172a" font-family="-apple-system, sans-serif" font-size="15" font-weight="800" text-anchor="middle">Administrator</text>
+        <text x="127" y="220" fill="#64748b" font-family="-apple-system, sans-serif" font-size="10.5" text-anchor="middle">(System Admin &amp; Desk Operator)</text>
+        <line x1="45" y1="235" x2="210" y2="235" stroke="#cbd5e1" stroke-width="1" />
+        <text x="127" y="252" fill="#0369a1" font-family="-apple-system, sans-serif" font-size="9.5" font-weight="600" text-anchor="middle">&bull; Staff Provisioning &amp; Edits</text>
+        <text x="127" y="268" fill="#0369a1" font-family="-apple-system, sans-serif" font-size="9.5" font-weight="600" text-anchor="middle">&bull; Edit Own Account &amp; Pass</text>
+        <text x="127" y="284" fill="#0369a1" font-family="-apple-system, sans-serif" font-size="9.5" font-weight="600" text-anchor="middle">&bull; Checkout, Return &amp; Scan</text>
+
+        <!-- External Entity 2: Staff / Custodian (Right) -->
+        <rect x="755" y="150" width="195" height="150" rx="6" fill="#f8fafc" stroke="#334155" stroke-width="2" filter="url(#shadow)" />
+        <rect x="755" y="150" width="195" height="26" rx="6" fill="#334155" />
+        <text x="852" y="168" fill="#ffffff" font-family="-apple-system, sans-serif" font-size="11" font-weight="700" text-anchor="middle">EXTERNAL ENTITY</text>
+        <text x="852" y="200" fill="#0f172a" font-family="-apple-system, sans-serif" font-size="15" font-weight="800" text-anchor="middle">Staff / Custodian</text>
+        <text x="852" y="220" fill="#64748b" font-family="-apple-system, sans-serif" font-size="10.5" text-anchor="middle">(Circulation Desk Operator)</text>
+        <line x1="770" y1="235" x2="935" y2="235" stroke="#cbd5e1" stroke-width="1" />
+        <text x="852" y="252" fill="#0369a1" font-family="-apple-system, sans-serif" font-size="9.5" font-weight="600" text-anchor="middle">&bull; Circulation Desk Operations</text>
+        <text x="852" y="268" fill="#0369a1" font-family="-apple-system, sans-serif" font-size="9.5" font-weight="600" text-anchor="middle">&bull; Edit Own Account &amp; Pass</text>
+        <text x="852" y="284" fill="#0369a1" font-family="-apple-system, sans-serif" font-size="9.5" font-weight="600" text-anchor="middle">&bull; Checkout, Return &amp; Scan</text>
+
+        <!-- Flows: Administrator -> System -->
+        <path d="M 225 170 L 372 170" fill="none" stroke="#0284c7" stroke-width="2" marker-end="url(#arrow)" />
+        <text x="298" y="162" fill="#0369a1" font-family="-apple-system, sans-serif" font-size="8.5" font-weight="600" text-anchor="middle">Login Info &amp; Staff Provisioning</text>
+
+        <path d="M 225 195 L 372 195" fill="none" stroke="#0284c7" stroke-width="2" marker-end="url(#arrow)" />
+        <text x="298" y="188" fill="#0369a1" font-family="-apple-system, sans-serif" font-size="8.5" font-weight="600" text-anchor="middle">Edit Own Account &amp; Password</text>
+
+        <path d="M 225 220 L 372 220" fill="none" stroke="#0284c7" stroke-width="2" marker-end="url(#arrow)" />
+        <text x="298" y="213" fill="#0369a1" font-family="-apple-system, sans-serif" font-size="8.5" font-weight="600" text-anchor="middle">Checkout, Return &amp; QR Scan</text>
+
+        <path d="M 225 245 L 372 245" fill="none" stroke="#0284c7" stroke-width="2" marker-end="url(#arrow)" />
+        <text x="298" y="238" fill="#0369a1" font-family="-apple-system, sans-serif" font-size="8.5" font-weight="600" text-anchor="middle">Student, Asset Specs &amp; Print Req</text>
+
+        <!-- Flows: System -> Administrator -->
+        <path d="M 372 275 L 225 275" fill="none" stroke="#0284c7" stroke-width="2" marker-end="url(#arrow)" />
+        <text x="298" y="287" fill="#0369a1" font-family="-apple-system, sans-serif" font-size="8.5" font-weight="600" text-anchor="middle">Dashboard View &amp; User Roster</text>
+
+        <path d="M 372 300 L 225 300" fill="none" stroke="#0284c7" stroke-width="2" marker-end="url(#arrow)" />
+        <text x="298" y="312" fill="#0369a1" font-family="-apple-system, sans-serif" font-size="8.5" font-weight="600" text-anchor="middle">Checkout Receipt &amp; Return Summary</text>
+
+        <path d="M 372 325 L 225 325" fill="none" stroke="#0284c7" stroke-width="2" marker-end="url(#arrow)" />
+        <text x="298" y="337" fill="#0369a1" font-family="-apple-system, sans-serif" font-size="8.5" font-weight="600" text-anchor="middle">Printed Badges, Labels &amp; Audits</text>
+
+        <!-- Flows: Staff Custodian -> System -->
+        <path d="M 755 170 L 608 170" fill="none" stroke="#0284c7" stroke-width="2" marker-end="url(#arrow)" />
+        <text x="682" y="162" fill="#0369a1" font-family="-apple-system, sans-serif" font-size="8.5" font-weight="600" text-anchor="middle">Login Information</text>
+
+        <path d="M 755 195 L 608 195" fill="none" stroke="#0284c7" stroke-width="2" marker-end="url(#arrow)" />
+        <text x="682" y="188" fill="#0369a1" font-family="-apple-system, sans-serif" font-size="8.5" font-weight="600" text-anchor="middle">Edit Own Account &amp; Password</text>
+
+        <path d="M 755 220 L 608 220" fill="none" stroke="#0284c7" stroke-width="2" marker-end="url(#arrow)" />
+        <text x="682" y="213" fill="#0369a1" font-family="-apple-system, sans-serif" font-size="8.5" font-weight="600" text-anchor="middle">Checkout, Return &amp; QR Scan</text>
+
+        <path d="M 755 245 L 608 245" fill="none" stroke="#0284c7" stroke-width="2" marker-end="url(#arrow)" />
+        <text x="682" y="238" fill="#0369a1" font-family="-apple-system, sans-serif" font-size="8.5" font-weight="600" text-anchor="middle">Report &amp; Asset Print Request</text>
+
+        <!-- Flows: System -> Staff Custodian -->
+        <path d="M 608 275 L 755 275" fill="none" stroke="#0284c7" stroke-width="2" marker-end="url(#arrow)" />
+        <text x="682" y="287" fill="#0369a1" font-family="-apple-system, sans-serif" font-size="8.5" font-weight="600" text-anchor="middle">Dashboard View &amp; Profile Sync</text>
+
+        <path d="M 608 300 L 755 300" fill="none" stroke="#0284c7" stroke-width="2" marker-end="url(#arrow)" />
+        <text x="682" y="312" fill="#0369a1" font-family="-apple-system, sans-serif" font-size="8.5" font-weight="600" text-anchor="middle">Checkout Receipt &amp; Return Summary</text>
+
+        <path d="M 608 325 L 755 325" fill="none" stroke="#0284c7" stroke-width="2" marker-end="url(#arrow)" />
+        <text x="682" y="337" fill="#0369a1" font-family="-apple-system, sans-serif" font-size="8.5" font-weight="600" text-anchor="middle">Printed QR Labels &amp; Audit Logs</text>
+      </svg>
+
+      <div class="dfd-caption">
+        <strong>Figure 1 Architecture:</strong> Level 0 Context Diagram reflecting direct terminal interactions by the two authorized operational user roles (Administrator and Staff Custodian).
+      </div>
+    </div>
+
+    <!-- ── LEVEL 1 FUNCTIONAL DECOMPOSITION ── -->
+                    <h2 id="sec-dfd-level1">4.2 DFD Level 1: 10-Process Gane &amp; Sarson Functional Decomposition</h2>
+    <p>
+      The functional decomposition strictly adheres to the formal <strong>Gane &amp; Sarson</strong> academic capstone standard, decomposing the MusicRoom platform into <strong>ten (10) authoritative functional processes</strong> (1.0 through 10.0) and <strong>six (6) relational data stores (D1 through D6)</strong>.
+    </p>
+    <p>
+      Crucially, the architecture models full operational parity where appropriate: both the <strong>Administrator</strong> and <strong>Staff / Custodian</strong> are authorized to operate the <strong>Checkout Desk (7.0)</strong>, execute the <strong>Return Desk (8.0)</strong>, perform <strong>QR Optical Capture (9.0)</strong>, inspect the <strong>Dashboard (4.0)</strong>, and utilize the self-service <strong>Edit Personal Account &amp; Password (3.0)</strong> modal. Administrative staff account provisioning is isolated to <strong>Process 2.0</strong>, while student roster and instrument catalog CRUD are managed in <strong>Processes 5.0 and 6.0</strong>. Every optical QR code scan captured in Process 9.0 is persistently committed into dedicated data store <strong>D6 tbl_scan_logs</strong> for tamper-evident auditing, ensuring zero illegal process-to-process lines in strict academic compliance.
+    </p>
+
+    <div class="dfd-container" style="background:#ffffff; border:1px solid #64748b; padding:1.25rem; overflow-x:auto;">
+      <div class="dfd-title" style="color:#000000; font-family:var(--font-sans); font-size:1.05rem; font-weight:700; margin-bottom:1rem;">
+        Figure 2: MusicRoom DFD Level 1 — Formal 10-Process Gane &amp; Sarson Functional Decomposition (Dual-Operator Circulation, D6 tbl_scan_logs &amp; Self-Service Account Architecture)
+      </div>
+
+      <svg viewBox="0 0 1680 1360" width="100%" height="auto" xmlns="http://www.w3.org/2000/svg" style="background:#ffffff; font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;">
+        <defs>
+          <marker id="gs-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+            <path d="M 0 1.5 L 8 5 L 0 8.5 z" fill="#000000" />
+          </marker>
+        </defs>
+
+        <!-- ═══════════════════════════════════════════════════════════════════ -->
+        <!-- 1. DATA STORES (D1, D2, D3, D4, D5, D6)                             -->
+        <!-- ═══════════════════════════════════════════════════════════════════ -->
+        <!-- D1: tbl_users (Top Center) -->
+        <g id="d1">
+          <line x1="340" y1="45" x2="520" y2="45" stroke="#000000" stroke-width="1.8" />
+          <line x1="340" y1="95" x2="520" y2="95" stroke="#000000" stroke-width="1.8" />
+          <line x1="390" y1="45" x2="390" y2="95" stroke="#000000" stroke-width="1.8" />
+          <text x="365" y="75" fill="#000000" font-size="13" font-weight="800" text-anchor="middle">D1</text>
+          <text x="455" y="75" fill="#000000" font-size="13" font-weight="700" text-anchor="middle">tbl_users</text>
+        </g>
+
+        <!-- D2: tbl_students (Left Middle) -->
+        <g id="d2">
+          <line x1="50" y1="540" x2="260" y2="540" stroke="#000000" stroke-width="1.8" />
+          <line x1="50" y1="590" x2="260" y2="590" stroke="#000000" stroke-width="1.8" />
+          <line x1="100" y1="540" x2="100" y2="590" stroke="#000000" stroke-width="1.8" />
+          <text x="75" y="570" fill="#000000" font-size="13" font-weight="800" text-anchor="middle">D2</text>
+          <text x="180" y="570" fill="#000000" font-size="13" font-weight="700" text-anchor="middle">tbl_students</text>
+        </g>
+
+        <!-- D3: tbl_instruments (Center-Left Middle) -->
+        <g id="d3">
+          <line x1="380" y1="540" x2="600" y2="540" stroke="#000000" stroke-width="1.8" />
+          <line x1="380" y1="590" x2="600" y2="590" stroke="#000000" stroke-width="1.8" />
+          <line x1="430" y1="540" x2="430" y2="590" stroke="#000000" stroke-width="1.8" />
+          <text x="405" y="570" fill="#000000" font-size="13" font-weight="800" text-anchor="middle">D3</text>
+          <text x="515" y="570" fill="#000000" font-size="13" font-weight="700" text-anchor="middle">tbl_instruments</text>
+        </g>
+
+        <!-- D4: tbl_loans (Center-Right Lower) -->
+        <g id="d4">
+          <line x1="740" y1="830" x2="950" y2="830" stroke="#000000" stroke-width="1.8" />
+          <line x1="740" y1="880" x2="950" y2="880" stroke="#000000" stroke-width="1.8" />
+          <line x1="790" y1="830" x2="790" y2="880" stroke="#000000" stroke-width="1.8" />
+          <text x="765" y="860" fill="#000000" font-size="13" font-weight="800" text-anchor="middle">D4</text>
+          <text x="870" y="860" fill="#000000" font-size="13" font-weight="700" text-anchor="middle">tbl_loans</text>
+        </g>
+
+        <!-- D5: tbl_loan_items (Right Lower) -->
+        <g id="d5">
+          <line x1="1160" y1="830" x2="1390" y2="830" stroke="#000000" stroke-width="1.8" />
+          <line x1="1160" y1="880" x2="1390" y2="880" stroke="#000000" stroke-width="1.8" />
+          <line x1="1210" y1="830" x2="1210" y2="880" stroke="#000000" stroke-width="1.8" />
+          <text x="1185" y="860" fill="#000000" font-size="13" font-weight="800" text-anchor="middle">D5</text>
+          <text x="1300" y="860" fill="#000000" font-size="13" font-weight="700" text-anchor="middle">tbl_loan_items</text>
+        </g>
+
+        <!-- D6: tbl_scan_logs (Right Middle-Lower: Dedicated QR Audit Store) -->
+        <g id="d6">
+          <line x1="1270" y1="530" x2="1510" y2="530" stroke="#000000" stroke-width="1.8" />
+          <line x1="1270" y1="580" x2="1510" y2="580" stroke="#000000" stroke-width="1.8" />
+          <line x1="1320" y1="530" x2="1320" y2="580" stroke="#000000" stroke-width="1.8" />
+          <text x="1295" y="560" fill="#000000" font-size="13" font-weight="800" text-anchor="middle">D6</text>
+          <text x="1415" y="560" fill="#000000" font-size="13" font-weight="700" text-anchor="middle">tbl_scan_logs</text>
+        </g>
+
+        <!-- ═══════════════════════════════════════════════════════════════════ -->
+        <!-- 2. PROCESS NODES (1.0 to 10.0)                                      -->
+        <!-- ═══════════════════════════════════════════════════════════════════ -->
+        <!-- Process 2.0: Provision & Manage Staff Accounts (Top Left) -->
+        <g id="p2">
+          <rect x="50" y="40" width="230" height="60" fill="#ffffff" stroke="#000000" stroke-width="1.8" />
+          <line x1="50" y1="62" x2="280" y2="62" stroke="#000000" stroke-width="1.8" />
+          <text x="165" y="56" fill="#000000" font-size="11" font-weight="800" text-anchor="middle">2.0</text>
+          <text x="165" y="82" fill="#000000" font-size="11.5" font-weight="700" text-anchor="middle">Provision &amp; Manage Staff Accounts</text>
+        </g>
+
+        <!-- Process 1.0: Verify User Accounts (Top Center) -->
+        <g id="p1">
+          <rect x="580" y="40" width="210" height="60" fill="#ffffff" stroke="#000000" stroke-width="1.8" />
+          <line x1="580" y1="62" x2="790" y2="62" stroke="#000000" stroke-width="1.8" />
+          <text x="685" y="56" fill="#000000" font-size="11" font-weight="800" text-anchor="middle">1.0</text>
+          <text x="685" y="82" fill="#000000" font-size="12" font-weight="700" text-anchor="middle">Verify User Accounts</text>
+        </g>
+
+        <!-- Process 3.0: Edit Personal Account & Password (Top Right-Center) -->
+        <g id="p3">
+          <rect x="850" y="40" width="260" height="60" fill="#ffffff" stroke="#000000" stroke-width="1.8" />
+          <line x1="850" y1="62" x2="1110" y2="62" stroke="#000000" stroke-width="1.8" />
+          <text x="980" y="56" fill="#000000" font-size="11" font-weight="800" text-anchor="middle">3.0</text>
+          <text x="980" y="82" fill="#000000" font-size="11.5" font-weight="700" text-anchor="middle">Edit Personal Account &amp; Password</text>
+        </g>
+
+        <!-- Process 4.0: Display Dashboard (Top Right) -->
+        <g id="p4">
+          <rect x="1200" y="40" width="220" height="60" fill="#ffffff" stroke="#000000" stroke-width="1.8" />
+          <line x1="1200" y1="62" x2="1420" y2="62" stroke="#000000" stroke-width="1.8" />
+          <text x="1310" y="56" fill="#000000" font-size="11" font-weight="800" text-anchor="middle">4.0</text>
+          <text x="1310" y="82" fill="#000000" font-size="12" font-weight="700" text-anchor="middle">Display Dashboard</text>
+        </g>
+
+        <!-- Process 5.0: Manage Student Information (Middle Left) -->
+        <g id="p5">
+          <rect x="50" y="400" width="240" height="60" fill="#ffffff" stroke="#000000" stroke-width="1.8" />
+          <line x1="50" y1="422" x2="290" y2="422" stroke="#000000" stroke-width="1.8" />
+          <text x="170" y="416" fill="#000000" font-size="11" font-weight="800" text-anchor="middle">5.0</text>
+          <text x="170" y="442" fill="#000000" font-size="12" font-weight="700" text-anchor="middle">Manage Student Information</text>
+        </g>
+
+        <!-- Process 6.0: Manage Instrument Inventory (Middle Center-Left) -->
+        <g id="p6">
+          <rect x="370" y="400" width="250" height="60" fill="#ffffff" stroke="#000000" stroke-width="1.8" />
+          <line x1="370" y1="422" x2="620" y2="422" stroke="#000000" stroke-width="1.8" />
+          <text x="495" y="416" fill="#000000" font-size="11" font-weight="800" text-anchor="middle">6.0</text>
+          <text x="495" y="442" fill="#000000" font-size="12" font-weight="700" text-anchor="middle">Manage Instrument Inventory</text>
+        </g>
+
+        <!-- Process 9.0: Capture and Scan QR Codes (Middle Right) -->
+        <g id="p9">
+          <rect x="1270" y="400" width="240" height="60" fill="#ffffff" stroke="#000000" stroke-width="1.8" />
+          <line x1="1270" y1="422" x2="1510" y2="422" stroke="#000000" stroke-width="1.8" />
+          <text x="1390" y="416" fill="#000000" font-size="11" font-weight="800" text-anchor="middle">9.0</text>
+          <text x="1390" y="442" fill="#000000" font-size="12" font-weight="700" text-anchor="middle">Capture and Scan QR Codes</text>
+        </g>
+
+        <!-- Process 7.0: Process Instrument Checkout (Lower Center-Right) -->
+        <g id="p7">
+          <rect x="730" y="670" width="260" height="65" fill="#ffffff" stroke="#000000" stroke-width="1.8" />
+          <line x1="730" y1="694" x2="990" y2="694" stroke="#000000" stroke-width="1.8" />
+          <text x="860" y="687" fill="#000000" font-size="11" font-weight="800" text-anchor="middle">7.0</text>
+          <text x="860" y="716" fill="#000000" font-size="12.5" font-weight="700" text-anchor="middle">Process Instrument Checkout</text>
+        </g>
+
+        <!-- Process 8.0: Process Instrument Return (Lower Right) -->
+        <g id="p8">
+          <rect x="1150" y="670" width="260" height="65" fill="#ffffff" stroke="#000000" stroke-width="1.8" />
+          <line x1="1150" y1="694" x2="1410" y2="694" stroke="#000000" stroke-width="1.8" />
+          <text x="1280" y="687" fill="#000000" font-size="11" font-weight="800" text-anchor="middle">8.0</text>
+          <text x="1280" y="716" fill="#000000" font-size="12.5" font-weight="700" text-anchor="middle">Process Instrument Return</text>
+        </g>
+
+        <!-- Process 10.0: Generate and Print Reports (Bottom Center) -->
+        <g id="p10">
+          <rect x="520" y="1080" width="370" height="65" fill="#ffffff" stroke="#000000" stroke-width="1.8" />
+          <line x1="520" y1="1104" x2="890" y2="1104" stroke="#000000" stroke-width="1.8" />
+          <text x="705" y="1097" fill="#000000" font-size="11" font-weight="800" text-anchor="middle">10.0</text>
+          <text x="705" y="1126" fill="#000000" font-size="13" font-weight="700" text-anchor="middle">Generate and Print Reports</text>
+        </g>
+
+        <!-- ═══════════════════════════════════════════════════════════════════ -->
+        <!-- 3. EXTERNAL ENTITIES (Administrator & Staff)                        -->
+        <!-- ═══════════════════════════════════════════════════════════════════ -->
+        <!-- Administrator Entity (Center Left) -->
+        <g id="entity-admin">
+          <rect x="70" y="210" width="200" height="85" fill="#ffffff" stroke="#000000" stroke-width="2" />
+          <text x="170" y="242" fill="#000000" font-size="14" font-weight="800" text-anchor="middle">Administrator</text>
+          <text x="170" y="260" fill="#475569" font-size="10.5" text-anchor="middle">(System Admin &amp; Desk Operator)</text>
+          <text x="170" y="278" fill="#0369a1" font-size="9" font-weight="600" text-anchor="middle">Full Circulation &amp; Account Rights</text>
+        </g>
+
+        <!-- Staff / Custodian Entity (Center Right) -->
+        <g id="entity-staff">
+          <rect x="1290" y="210" width="200" height="85" fill="#ffffff" stroke="#000000" stroke-width="2" />
+          <text x="1390" y="242" fill="#000000" font-size="14" font-weight="800" text-anchor="middle">Staff / Custodian</text>
+          <text x="1390" y="260" fill="#475569" font-size="10.5" text-anchor="middle">(Circulation Desk Operator)</text>
+          <text x="1390" y="278" fill="#0369a1" font-size="9" font-weight="600" text-anchor="middle">Desk Checkout, Return &amp; Self-Edit</text>
+        </g>
+
+        <!-- ═══════════════════════════════════════════════════════════════════ -->
+        <!-- 4. ORTHOGONAL DATA FLOWS WITH ZERO OVERLAPS & ZERO PROCESS COUPLING -->
+        <!-- ═══════════════════════════════════════════════════════════════════ -->
+
+        <!-- ── 2.0 <-> D1 tbl_users ── -->
+        <path d="M 280 58 L 340 58" fill="none" stroke="#000000" stroke-width="1.3" marker-end="url(#gs-arrow)" />
+        <rect x="284" y="47" width="52" height="14" fill="#ffffff" />
+        <text x="310" y="58" fill="#000000" font-size="8.5" font-weight="600" text-anchor="middle">User Data</text>
+
+        <path d="M 340 82 L 280 82" fill="none" stroke="#000000" stroke-width="1.3" marker-end="url(#gs-arrow)" />
+        <rect x="282" y="73" width="56" height="14" fill="#ffffff" />
+        <text x="310" y="84" fill="#000000" font-size="8" font-weight="600" text-anchor="middle">User Record</text>
+
+        <!-- ── Administrator <-> 2.0 Provision & Manage Staff Accounts ── -->
+        <path d="M 120 210 L 120 102" fill="none" stroke="#000000" stroke-width="1.3" marker-end="url(#gs-arrow)" />
+        <rect x="55" y="145" width="130" height="16" fill="#ffffff" />
+        <text x="120" y="157" fill="#000000" font-size="8.5" font-weight="600" text-anchor="middle">Staff Account Info &amp; Role</text>
+
+        <path d="M 190 102 L 190 210" fill="none" stroke="#000000" stroke-width="1.3" marker-end="url(#gs-arrow)" />
+        <rect x="145" y="170" width="90" height="16" fill="#ffffff" />
+        <text x="190" y="182" fill="#000000" font-size="8.5" font-weight="600" text-anchor="middle">Staff Roster Status</text>
+
+        <!-- ── 1.0 <-> D1 tbl_users ── -->
+        <path d="M 580 58 L 522 58" fill="none" stroke="#000000" stroke-width="1.3" marker-end="url(#gs-arrow)" />
+        <rect x="526" y="47" width="50" height="14" fill="#ffffff" />
+        <text x="551" y="58" fill="#000000" font-size="8.5" font-weight="600" text-anchor="middle">User Query</text>
+
+        <path d="M 522 82 L 580 82" fill="none" stroke="#000000" stroke-width="1.3" marker-end="url(#gs-arrow)" />
+        <rect x="526" y="73" width="50" height="14" fill="#ffffff" />
+        <text x="551" y="84" fill="#000000" font-size="8" font-weight="600" text-anchor="middle">Pass Hash</text>
+
+        <!-- ── Administrator <-> 1.0 Verify User Accounts ── -->
+        <path d="M 270 215 L 610 215 L 610 102" fill="none" stroke="#000000" stroke-width="1.3" marker-end="url(#gs-arrow)" />
+        <rect x="330" y="207" width="115" height="16" fill="#ffffff" />
+        <text x="387" y="219" fill="#000000" font-size="8.5" font-weight="600" text-anchor="middle">Admin Login (Pass &amp; User)</text>
+
+        <path d="M 660 102 L 660 185 L 270 185" fill="none" stroke="#000000" stroke-width="1.3" marker-end="url(#gs-arrow)" />
+        <rect x="330" y="177" width="115" height="16" fill="#ffffff" />
+        <text x="387" y="189" fill="#000000" font-size="8.5" font-weight="600" text-anchor="middle">Session Token &amp; Role</text>
+
+        <!-- ── Staff <-> 1.0 Verify User Accounts ── -->
+        <path d="M 1290 215 L 760 215 L 760 102" fill="none" stroke="#000000" stroke-width="1.3" marker-end="url(#gs-arrow)" />
+        <rect x="990" y="207" width="115" height="16" fill="#ffffff" />
+        <text x="1047" y="219" fill="#000000" font-size="8.5" font-weight="600" text-anchor="middle">Staff Login (Pass &amp; User)</text>
+
+        <path d="M 720 102 L 720 185 L 1290 185" fill="none" stroke="#000000" stroke-width="1.3" marker-end="url(#gs-arrow)" />
+        <rect x="990" y="177" width="115" height="16" fill="#ffffff" />
+        <text x="1047" y="189" fill="#000000" font-size="8.5" font-weight="600" text-anchor="middle">Session Token &amp; Role</text>
+
+        <!-- ── 3.0 Edit Personal Account & Password (DUAL OPERATOR ACCESS) ── -->
+        <!-- Staff <-> 3.0 -->
+        <path d="M 1320 210 L 1320 120 L 1050 120 L 1050 102" fill="none" stroke="#000000" stroke-width="1.3" marker-end="url(#gs-arrow)" />
+        <rect x="1100" y="112" width="125" height="16" fill="#ffffff" />
+        <text x="1162" y="124" fill="#000000" font-size="8.5" font-weight="600" text-anchor="middle">Staff Edits Own Account</text>
+
+        <path d="M 1080 102 L 1080 140 L 1350 140 L 1350 210" fill="none" stroke="#000000" stroke-width="1.3" marker-end="url(#gs-arrow)" />
+        <rect x="1100" y="132" width="125" height="16" fill="#ffffff" />
+        <text x="1162" y="144" fill="#000000" font-size="8.5" font-weight="600" text-anchor="middle">Account Edit Confirmation</text>
+
+        <!-- Admin <-> 3.0 -->
+        <path d="M 250 210 L 250 120 L 920 120 L 920 102" fill="none" stroke="#000000" stroke-width="1.3" marker-end="url(#gs-arrow)" />
+        <rect x="420" y="112" width="130" height="16" fill="#ffffff" />
+        <text x="485" y="124" fill="#000000" font-size="8.5" font-weight="600" text-anchor="middle">Admin Edits Own Account</text>
+
+        <path d="M 880 102 L 880 140 L 220 140 L 220 210" fill="none" stroke="#000000" stroke-width="1.3" marker-end="url(#gs-arrow)" />
+        <rect x="420" y="132" width="130" height="16" fill="#ffffff" />
+        <text x="485" y="144" fill="#000000" font-size="8.5" font-weight="600" text-anchor="middle">Account Edit Confirmation</text>
+
+        <!-- 3.0 <-> D1 tbl_users -->
+        <path d="M 850 70 L 522 70" fill="none" stroke="#000000" stroke-width="1.3" marker-end="url(#gs-arrow)" />
+        <rect x="635" y="62" width="120" height="15" fill="#ffffff" />
+        <text x="695" y="73" fill="#000000" font-size="8" font-weight="600" text-anchor="middle">Update Full Name &amp; Pass</text>
+
+        <!-- ── 4.0 Display Dashboard ── -->
+        <path d="M 1370 102 L 1370 210" fill="none" stroke="#000000" stroke-width="1.3" marker-end="url(#gs-arrow)" />
+        <rect x="1310" y="155" width="120" height="16" fill="#ffffff" />
+        <text x="1370" y="167" fill="#000000" font-size="8.5" font-weight="600" text-anchor="middle">Staff Dashboard View</text>
+
+        <path d="M 1240 102 L 1240 160 L 270 160 L 270 210" fill="none" stroke="#000000" stroke-width="1.3" marker-end="url(#gs-arrow)" />
+        <rect x="700" y="152" width="120" height="16" fill="#ffffff" />
+        <text x="760" y="164" fill="#000000" font-size="8.5" font-weight="600" text-anchor="middle">Admin Dashboard View</text>
+
+        <!-- Dashboard feeds from D2, D3, D4 -->
+        <path d="M 130 540 L 130 490 L 320 490 L 320 15 L 1220 15 L 1220 38" fill="none" stroke="#000000" stroke-width="1.2" stroke-dasharray="4,2" marker-end="url(#gs-arrow)" />
+        <rect x="520" y="7" width="90" height="15" fill="#ffffff" />
+        <text x="565" y="18" fill="#000000" font-size="8" font-weight="600" text-anchor="middle">Student Statistics</text>
+
+        <path d="M 490 540 L 490 500 L 670 500 L 670 25 L 1260 25 L 1260 38" fill="none" stroke="#000000" stroke-width="1.2" stroke-dasharray="4,2" marker-end="url(#gs-arrow)" />
+        <rect x="625" y="330" width="90" height="15" fill="#ffffff" />
+        <text x="670" y="341" fill="#000000" font-size="8" font-weight="600" text-anchor="middle">Inventory Statistics</text>
+
+        <path d="M 800 830 L 800 500 L 710 500 L 710 115 L 1300 115 L 1300 102" fill="none" stroke="#000000" stroke-width="1.2" stroke-dasharray="4,2" marker-end="url(#gs-arrow)" />
+        <rect x="670" y="440" width="80" height="15" fill="#ffffff" />
+        <text x="710" y="451" fill="#000000" font-size="8" font-weight="600" text-anchor="middle">Loan Statistics</text>
+
+        <!-- ── Administrator <-> 5.0 Manage Student Information ── -->
+        <path d="M 120 295 L 120 398" fill="none" stroke="#000000" stroke-width="1.3" marker-end="url(#gs-arrow)" />
+        <rect x="35" y="340" width="170" height="16" fill="#ffffff" />
+        <text x="120" y="352" fill="#000000" font-size="8.5" font-weight="600" text-anchor="middle">Student Registration &amp; CSV</text>
+
+        <path d="M 210 398 L 210 295" fill="none" stroke="#000000" stroke-width="1.3" marker-end="url(#gs-arrow)" />
+        <rect x="150" y="365" width="120" height="16" fill="#ffffff" />
+        <text x="210" y="377" fill="#000000" font-size="8.5" font-weight="600" text-anchor="middle">Student Directory Record</text>
+
+        <!-- ── 5.0 <-> D2 tbl_students ── -->
+        <path d="M 110 460 L 110 538" fill="none" stroke="#000000" stroke-width="1.3" marker-end="url(#gs-arrow)" />
+        <rect x="75" y="490" width="70" height="15" fill="#ffffff" />
+        <text x="110" y="501" fill="#000000" font-size="8" font-weight="600" text-anchor="middle">Student Data</text>
+
+        <path d="M 180 538 L 180 460" fill="none" stroke="#000000" stroke-width="1.3" marker-end="url(#gs-arrow)" />
+        <rect x="145" y="490" width="70" height="15" fill="#ffffff" />
+        <text x="180" y="501" fill="#000000" font-size="8" font-weight="600" text-anchor="middle">Student Record</text>
+
+        <!-- ── Administrator <-> 6.0 Manage Instrument Inventory ── -->
+        <path d="M 270 280 L 450 280 L 450 398" fill="none" stroke="#000000" stroke-width="1.3" marker-end="url(#gs-arrow)" />
+        <rect x="385" y="335" width="130" height="16" fill="#ffffff" />
+        <text x="450" y="347" fill="#000000" font-size="8.5" font-weight="600" text-anchor="middle">Instrument Asset Data</text>
+
+        <path d="M 530 398 L 530 295 L 270 295" fill="none" stroke="#000000" stroke-width="1.3" marker-end="url(#gs-arrow)" />
+        <rect x="370" y="287" width="130" height="16" fill="#ffffff" />
+        <text x="435" y="299" fill="#000000" font-size="8.5" font-weight="600" text-anchor="middle">Catalog Information</text>
+
+        <!-- ── 6.0 <-> D3 tbl_instruments ── -->
+        <path d="M 450 460 L 450 538" fill="none" stroke="#000000" stroke-width="1.3" marker-end="url(#gs-arrow)" />
+        <rect x="415" y="490" width="70" height="15" fill="#ffffff" />
+        <text x="450" y="501" fill="#000000" font-size="8" font-weight="600" text-anchor="middle">Asset Data</text>
+
+        <path d="M 520 538 L 520 460" fill="none" stroke="#000000" stroke-width="1.3" marker-end="url(#gs-arrow)" />
+        <rect x="485" y="490" width="70" height="15" fill="#ffffff" />
+        <text x="520" y="501" fill="#000000" font-size="8" font-weight="600" text-anchor="middle">Asset Record</text>
+
+        <!-- ── 9.0 Capture and Scan QR Codes (DUAL OPERATOR ACCESS & D6 AUDIT STORE) ── -->
+        <!-- Staff -> 9.0 -->
+        <path d="M 1330 295 L 1330 398" fill="none" stroke="#000000" stroke-width="1.3" marker-end="url(#gs-arrow)" />
+        <rect x="1255" y="335" width="150" height="16" fill="#ffffff" />
+        <text x="1330" y="347" fill="#000000" font-size="8.5" font-weight="600" text-anchor="middle">Staff QR Scan / Stream</text>
+
+        <!-- 9.0 -> Staff (Decoded QR String & Status) -->
+        <path d="M 1390 398 L 1390 297" fill="none" stroke="#000000" stroke-width="1.3" marker-end="url(#gs-arrow)" />
+        <rect x="1315" y="365" width="150" height="16" fill="#ffffff" />
+        <text x="1390" y="377" fill="#000000" font-size="8.5" font-weight="600" text-anchor="middle">Decoded QR String &amp; Status</text>
+
+        <!-- Admin -> 9.0 -->
+        <path d="M 270 240 L 1440 240 L 1440 398" fill="none" stroke="#000000" stroke-width="1.3" marker-end="url(#gs-arrow)" />
+        <rect x="800" y="232" width="150" height="16" fill="#ffffff" />
+        <text x="875" y="244" fill="#000000" font-size="8.5" font-weight="600" text-anchor="middle">Admin QR Scan / Stream</text>
+
+        <!-- 9.0 -> Admin (Decoded QR String & Status) -->
+        <path d="M 1470 398 L 1470 265 L 272 265" fill="none" stroke="#000000" stroke-width="1.3" marker-end="url(#gs-arrow)" />
+        <rect x="800" y="257" width="150" height="16" fill="#ffffff" />
+        <text x="875" y="269" fill="#000000" font-size="8.5" font-weight="600" text-anchor="middle">Decoded QR String &amp; Status</text>
+
+        <!-- 9.0 -> D6 tbl_scan_logs (Record Scan Telemetry) -->
+        <path d="M 1390 460 L 1390 528" fill="none" stroke="#000000" stroke-width="1.3" marker-end="url(#gs-arrow)" />
+        <rect x="1305" y="482" width="170" height="16" fill="#ffffff" />
+        <text x="1390" y="494" fill="#000000" font-size="8.5" font-weight="600" text-anchor="middle">Record Scan Telemetry &amp; Log</text>
+
+        <!-- ── 7.0 Process Instrument Checkout (DUAL OPERATOR ACCESS) ── -->
+        <!-- Staff -> 7.0 -->
+        <path d="M 1310 295 L 1310 320 L 850 320 L 850 668" fill="none" stroke="#000000" stroke-width="1.3" marker-end="url(#gs-arrow)" />
+        <rect x="855" y="370" width="135" height="16" fill="#ffffff" />
+        <text x="922" y="382" fill="#000000" font-size="8.5" font-weight="600" text-anchor="middle">Staff Checkout &amp; Due</text>
+
+        <!-- Admin -> 7.0 -->
+        <path d="M 150 295 L 150 340 L 760 340 L 760 668" fill="none" stroke="#000000" stroke-width="1.3" marker-end="url(#gs-arrow)" />
+        <rect x="290" y="332" width="145" height="16" fill="#ffffff" />
+        <text x="362" y="344" fill="#000000" font-size="8.5" font-weight="600" text-anchor="middle">Admin Checkout &amp; Due</text>
+
+        <!-- Receipts from 7.0 to Staff & Admin -->
+        <path d="M 820 668 L 820 300 L 1290 300" fill="none" stroke="#000000" stroke-width="1.3" marker-end="url(#gs-arrow)" />
+        <rect x="825" y="395" width="125" height="16" fill="#ffffff" />
+        <text x="887" y="407" fill="#000000" font-size="8.5" font-weight="600" text-anchor="middle">Staff Checkout Receipt</text>
+
+        <path d="M 740 668 L 740 360 L 170 360 L 170 297" fill="none" stroke="#000000" stroke-width="1.3" marker-end="url(#gs-arrow)" />
+        <rect x="290" y="352" width="135" height="16" fill="#ffffff" />
+        <text x="357" y="364" fill="#000000" font-size="8.5" font-weight="600" text-anchor="middle">Admin Checkout Receipt</text>
+
+        <!-- ── 8.0 Process Instrument Return (DUAL OPERATOR ACCESS) ── -->
+        <!-- Staff -> 8.0 -->
+        <path d="M 1470 295 L 1550 295 L 1550 670 L 1412 670" fill="none" stroke="#000000" stroke-width="1.3" marker-end="url(#gs-arrow)" />
+        <rect x="1475" y="480" width="130" height="16" fill="#ffffff" />
+        <text x="1540" y="492" fill="#000000" font-size="8" font-weight="600" text-anchor="middle">Staff Return &amp; Notes</text>
+
+        <!-- Admin -> 8.0 -->
+        <path d="M 190 295 L 190 375 L 1190 375 L 1190 668" fill="none" stroke="#000000" stroke-width="1.3" marker-end="url(#gs-arrow)" />
+        <rect x="670" y="367" width="145" height="16" fill="#ffffff" />
+        <text x="742" y="379" fill="#000000" font-size="8.5" font-weight="600" text-anchor="middle">Admin Return &amp; Assessment</text>
+
+        <!-- Return Clearance from 8.0 to Staff & Admin -->
+        <path d="M 1412 695 L 1570 695 L 1570 275 L 1492 275" fill="none" stroke="#000000" stroke-width="1.3" marker-end="url(#gs-arrow)" />
+        <rect x="1495" y="560" width="115" height="16" fill="#ffffff" />
+        <text x="1552" y="572" fill="#000000" font-size="8" font-weight="600" text-anchor="middle">Staff Return Clearance</text>
+
+        <path d="M 1160 668 L 1160 390 L 210 390 L 210 297" fill="none" stroke="#000000" stroke-width="1.3" marker-end="url(#gs-arrow)" />
+        <rect x="670" y="382" width="145" height="16" fill="#ffffff" />
+        <text x="742" y="394" fill="#000000" font-size="8.5" font-weight="600" text-anchor="middle">Admin Return Clearance</text>
+
+        <!-- ── 7.0 Checkout Connections to D2, D3, D4, D5 ── -->
+        <path d="M 260 575 L 750 575 L 750 668" fill="none" stroke="#000000" stroke-width="1.3" marker-end="url(#gs-arrow)" />
+        <rect x="340" y="567" width="140" height="16" fill="#ffffff" />
+        <text x="410" y="579" fill="#000000" font-size="8.5" font-weight="600" text-anchor="middle">Student Verification Record</text>
+
+        <path d="M 600 575 L 770 575 L 770 668" fill="none" stroke="#000000" stroke-width="1.3" marker-end="url(#gs-arrow)" />
+        <rect x="620" y="582" width="150" height="16" fill="#ffffff" />
+        <text x="695" y="594" fill="#000000" font-size="8.5" font-weight="600" text-anchor="middle">Instrument Availability Record</text>
+
+        <path d="M 730 705 L 590 705 L 590 592" fill="none" stroke="#000000" stroke-width="1.3" marker-end="url(#gs-arrow)" />
+        <rect x="605" y="697" width="125" height="16" fill="#ffffff" />
+        <text x="667" y="709" fill="#000000" font-size="8.5" font-weight="600" text-anchor="middle">Status Update (Borrowed)</text>
+
+        <path d="M 820 735 L 820 828" fill="none" stroke="#000000" stroke-width="1.3" marker-end="url(#gs-arrow)" />
+        <rect x="785" y="770" width="70" height="15" fill="#ffffff" />
+        <text x="820" y="781" fill="#000000" font-size="8" font-weight="600" text-anchor="middle">Loan Record</text>
+
+        <path d="M 960 735 L 960 780 L 1190 780 L 1190 828" fill="none" stroke="#000000" stroke-width="1.3" marker-end="url(#gs-arrow)" />
+        <rect x="1025" y="772" width="90" height="15" fill="#ffffff" />
+        <text x="1070" y="783" fill="#000000" font-size="8" font-weight="600" text-anchor="middle">Loan Item Record</text>
+
+        <!-- ── 8.0 Return Connections to D3, D4, D5 ── -->
+        <path d="M 950 845 L 1070 845 L 1070 710 L 1148 710" fill="none" stroke="#000000" stroke-width="1.3" marker-end="url(#gs-arrow)" />
+        <rect x="1010" y="720" width="90" height="15" fill="#ffffff" />
+        <text x="1055" y="731" fill="#000000" font-size="8" font-weight="600" text-anchor="middle">Active Loan Record</text>
+
+        <path d="M 1170 735 L 1170 855 L 952 855" fill="none" stroke="#000000" stroke-width="1.3" marker-end="url(#gs-arrow)" />
+        <rect x="1045" y="847" width="95" height="15" fill="#ffffff" />
+        <text x="1092" y="858" fill="#000000" font-size="8" font-weight="600" text-anchor="middle">Updated Loan Record</text>
+
+        <path d="M 1220 735 L 1220 755 L 540 755 L 540 592" fill="none" stroke="#000000" stroke-width="1.3" marker-end="url(#gs-arrow)" />
+        <rect x="730" y="747" width="165" height="16" fill="#ffffff" />
+        <text x="812" y="759" fill="#000000" font-size="8.5" font-weight="600" text-anchor="middle">Restocked Status &amp; Notes</text>
+
+        <!-- ── D6 tbl_scan_logs Connections to 7.0 and 8.0 (Scanned QR Payloads) ── -->
+        <!-- D6 -> 7.0 Process Instrument Checkout -->
+        <path d="M 1270 565 L 940 565 L 940 668" fill="none" stroke="#000000" stroke-width="1.3" marker-end="url(#gs-arrow)" />
+        <rect x="1020" y="557" width="170" height="16" fill="#ffffff" />
+        <text x="1105" y="569" fill="#000000" font-size="8.5" font-weight="600" text-anchor="middle">Scanned Badge &amp; Asset Data</text>
+
+        <!-- D6 -> 8.0 Process Instrument Return -->
+        <path d="M 1340 580 L 1340 668" fill="none" stroke="#000000" stroke-width="1.3" marker-end="url(#gs-arrow)" />
+        <rect x="1265" y="615" width="150" height="16" fill="#ffffff" />
+        <text x="1340" y="627" fill="#000000" font-size="8.5" font-weight="600" text-anchor="middle">Scanned Asset Identifier</text>
+
+        <!-- ── 10.0 Generate and Print Reports ── -->
+        <!-- D2 -> 10.0 (Student Badge Data) -->
+        <path d="M 90 590 L 90 1100 L 518 1100" fill="none" stroke="#000000" stroke-width="1.3" marker-end="url(#gs-arrow)" />
+        <rect x="180" y="1092" width="115" height="16" fill="#ffffff" />
+        <text x="237" y="1104" fill="#000000" font-size="8.5" font-weight="600" text-anchor="middle">Student Badge Data</text>
+
+        <!-- D3 -> 10.0 (Instrument Label Data) -->
+        <path d="M 410 590 L 410 1120 L 518 1120" fill="none" stroke="#000000" stroke-width="1.3" marker-end="url(#gs-arrow)" />
+        <rect x="385" y="970" width="110" height="16" fill="#ffffff" />
+        <text x="440" y="982" fill="#000000" font-size="8.5" font-weight="600" text-anchor="middle">Asset Label Data</text>
+
+        <!-- D4 -> 10.0 (Circulation History Records) -->
+        <path d="M 870 880 L 870 1020 L 790 1020 L 790 1078" fill="none" stroke="#000000" stroke-width="1.3" marker-end="url(#gs-arrow)" />
+        <rect x="805" y="970" width="130" height="16" fill="#ffffff" />
+        <text x="870" y="982" fill="#000000" font-size="8.5" font-weight="600" text-anchor="middle">Circulation History Logs</text>
+
+        <!-- Administrator -> 10.0 (Report & Print Request) -->
+        <path d="M 80 295 L 80 330 L 25 330 L 25 1140 L 518 1140" fill="none" stroke="#000000" stroke-width="1.3" marker-end="url(#gs-arrow)" />
+        <rect x="180" y="1132" width="125" height="16" fill="#ffffff" />
+        <text x="242" y="1144" fill="#000000" font-size="8.5" font-weight="600" text-anchor="middle">Report &amp; Print Request</text>
+
+        <!-- Staff -> 10.0 (Report & Print Request) -->
+        <path d="M 1480 295 L 1480 320 L 1600 320 L 1600 1120 L 892 1120" fill="none" stroke="#000000" stroke-width="1.3" marker-end="url(#gs-arrow)" />
+        <rect x="1140" y="1112" width="125" height="16" fill="#ffffff" />
+        <text x="1202" y="1124" fill="#000000" font-size="8.5" font-weight="600" text-anchor="middle">Report &amp; Print Request</text>
+
+        <!-- 10.0 -> Administrator (Printed Badges, Labels, Reports) -->
+        <path d="M 570 1080 L 570 1000 L 230 1000 L 230 297" fill="none" stroke="#000000" stroke-width="1.3" marker-end="url(#gs-arrow)" />
+        <rect x="205" y="740" width="190" height="26" fill="#ffffff" stroke="#e2e8f0" stroke-width="1" rx="3" />
+        <text x="300" y="752" fill="#000000" font-size="8.5" font-weight="600" text-anchor="middle">Printed Student Badges, Asset</text>
+        <text x="300" y="762" fill="#000000" font-size="8.5" font-weight="600" text-anchor="middle">Labels &amp; Circulation Reports</text>
+
+        <!-- 10.0 -> Staff (Printed Asset Labels & Reports) -->
+        <path d="M 750 1080 L 750 1000 L 1320 1000 L 1320 297" fill="none" stroke="#000000" stroke-width="1.3" marker-end="url(#gs-arrow)" />
+        <rect x="1265" y="740" width="180" height="26" fill="#ffffff" stroke="#e2e8f0" stroke-width="1" rx="3" />
+        <text x="1355" y="752" fill="#000000" font-size="8.5" font-weight="600" text-anchor="middle">Printed QR Asset Labels &amp;</text>
+        <text x="1355" y="762" fill="#000000" font-size="8.5" font-weight="600" text-anchor="middle">Circulation Audit Reports</text>
+
+      </svg>
+
+      <div class="dfd-caption" style="margin-top:1rem; font-size:0.9rem; color:#475569; text-align:center;">
+        <strong>Figure 2 Architecture:</strong> DFD Level 1 Functional Decomposition (10-Process Gane &amp; Sarson Benchmark) incorporating dual-operator desk parity (both Administrator and Staff can checkout, return, and scan) alongside isolated administrative provisioning (2.0), dedicated self-service profile editing (3.0), and dedicated optical scan audit store <code>D6 tbl_scan_logs</code> with zero illegal process-to-process coupling.
+      </div>
+    </div>
+
+    <h2 id="sec-dfd-processes">4.3 Textual Breakdown of the 10 Authoritative Functional Processes</h2>
+    <p>
+      The functional decomposition models all operational aspects of the MusicRoom system, ensuring full clarity regarding operator permissions, administrative provisioning, dual-operator desk execution, and persistent optical telemetry logging:
+    </p>
+
+    <div class="table-container">
+      <table>
+        <thead>
+          <tr>
+            <th>Process #</th>
+            <th>Authoritative Process Name</th>
+            <th>Primary Subsystem / Route</th>
+            <th>Authorized Entities</th>
+            <th>Data Inflows (Inputs)</th>
+            <th>Data Outflows (Outputs)</th>
+            <th>Associated Data Stores</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>1.0</strong></td>
+            <td><strong>Verify User Accounts</strong></td>
+            <td>Authentication Engine<br><code>POST /api/login</code></td>
+            <td>Admin &amp; Staff</td>
+            <td>Login Information (Username &amp; Password)</td>
+            <td>Login Status, Session Role &amp; JWT Token</td>
+            <td><code>D1 tbl_users</code></td>
+          </tr>
+          <tr>
+            <td><strong>2.0</strong></td>
+            <td><strong>Provision &amp; Manage Staff Accounts</strong></td>
+            <td>Admin Management Desk<br><code>/api/users</code>, <code>/api/users/:id</code></td>
+            <td>Administrator</td>
+            <td>Staff Account Info, Role Assignment, Password Reset</td>
+            <td>User Roster, Status Confirmation</td>
+            <td><code>D1 tbl_users</code></td>
+          </tr>
+          <tr>
+            <td><strong>3.0</strong></td>
+            <td><strong>Edit Personal Account &amp; Password</strong></td>
+            <td>Universal Self-Service Settings<br><code>PUT /api/users/profile</code></td>
+            <td>Admin &amp; Staff</td>
+            <td>Full Name, Username, Current Password, New Password</td>
+            <td>Account Edit Confirmation, Live Nav Sync</td>
+            <td><code>D1 tbl_users</code></td>
+          </tr>
+          <tr>
+            <td><strong>4.0</strong></td>
+            <td><strong>Display Dashboard</strong></td>
+            <td>Operational Analytics<br><code>State.getSummaryMetrics()</code></td>
+            <td>Admin &amp; Staff</td>
+            <td>Student, Inventory &amp; Loan Statistics</td>
+            <td>Dashboard View &amp; Real-Time KPI Cards</td>
+            <td><code>D2</code>, <code>D3</code>, <code>D4</code></td>
+          </tr>
+          <tr>
+            <td><strong>5.0</strong></td>
+            <td><strong>Manage Student Information</strong></td>
+            <td>Student Registry<br><code>/api/students</code>, CSV Ingestion</td>
+            <td>Administrator</td>
+            <td>Student Reg Info, CSV Roster File</td>
+            <td>Student Info Record, Directory View</td>
+            <td><code>D2 tbl_students</code></td>
+          </tr>
+          <tr>
+            <td><strong>6.0</strong></td>
+            <td><strong>Manage Instrument Inventory</strong></td>
+            <td>Asset Catalog<br><code>/api/instruments</code>, <code>/api/instruments/:id</code></td>
+            <td>Administrator</td>
+            <td>Instrument Specs, Serials, Condition &amp; Location</td>
+            <td>Asset Record, Catalog Information</td>
+            <td><code>D3 tbl_instruments</code></td>
+          </tr>
+          <tr>
+            <td><strong>7.0</strong></td>
+            <td><strong>Process Instrument Checkout</strong></td>
+            <td>Circulation Checkout Desk<br><code>POST /api/loans/checkout</code></td>
+            <td>Admin &amp; Staff</td>
+            <td>Checkout Info, Purpose, Due Date, Scanned Identifiers from D6</td>
+            <td>Checkout Confirmation &amp; Digital Receipt</td>
+            <td><code>D6</code>, <code>D2</code>, <code>D3</code>, <code>D4</code>, <code>D5</code></td>
+          </tr>
+          <tr>
+            <td><strong>8.0</strong></td>
+            <td><strong>Process Instrument Return</strong></td>
+            <td>Circulation Return Desk<br><code>POST /api/loans/return</code></td>
+            <td>Admin &amp; Staff</td>
+            <td>Return &amp; Physical Assessment Details, Scanned Asset Tag from D6</td>
+            <td>Return Summary &amp; Clearance Receipt</td>
+            <td><code>D6</code>, <code>D3</code>, <code>D4</code>, <code>D5</code></td>
+          </tr>
+          <tr>
+            <td><strong>9.0</strong></td>
+            <td><strong>Capture and Scan QR Codes</strong></td>
+            <td>Optical QR Scanning Subsystem<br><code>Html5Qrcode</code> / <code>POST /api/scans</code></td>
+            <td>Admin &amp; Staff</td>
+            <td>Camera Video Stream Frames, Manual Barcode Trigger</td>
+            <td>Decoded QR Payload, Scan Status Confirmation</td>
+            <td><code>D6 tbl_scan_logs</code></td>
+          </tr>
+          <tr>
+            <td><strong>10.0</strong></td>
+            <td><strong>Generate and Print Reports</strong></td>
+            <td>Print &amp; Reporting Engine<br>Print Modals &amp; <code>/api/loans/history</code></td>
+            <td>Admin &amp; Staff</td>
+            <td>Report and Print Request, Stored Records</td>
+            <td>Printed Student Badges, Asset Labels, Audit Logs</td>
+            <td><code>D2</code>, <code>D3</code>, <code>D4</code></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <ul>
+      <li>
+        <strong>Process 1.0 &mdash; Verify User Accounts:</strong>
+        Authenticates operator credentials via <code>POST /api/login</code>. Queries <code>D1 tbl_users</code> to verify passwords against cryptographic hashes, establish session validity, and return role definitions (<code>admin</code> vs. <code>staff</code>).
+      </li>
+      <li>
+        <strong>Process 2.0 &mdash; Provision &amp; Manage Staff Accounts:</strong>
+        Admin-exclusive desk operating via <code>GET /api/users</code>, <code>POST /api/users</code>, <code>PUT /api/users/:id</code>, and <code>DELETE /api/users/:id</code>. Enables the Administrator to provision new staff profiles, edit employee full names, assign administrative roles, reset passwords, and deactivate accounts. Enforces safeguard blocking deletion or demotion of the final administrator (<code>400 Bad Request</code>).
+      </li>
+      <li>
+        <strong>Process 3.0 &mdash; Edit Personal Account &amp; Password:</strong>
+        Universally accessible self-service profile and password update process operating via <code>PUT /api/users/profile</code>. Enables any logged-in operator (both Administrator and Staff Custodian) to modify their own full name, change their username, or rotate their password upon mandatory verification of their current password (<code>401 Unauthorized</code> on invalid password). Immediately synchronizes the local session and updates topbar user avatars without requiring a page reload.
+      </li>
+      <li>
+        <strong>Process 4.0 &mdash; Display Dashboard:</strong>
+        Aggregates operational metrics across <code>D2 tbl_students</code> (borrower volume), <code>D3 tbl_instruments</code> (inventory availability ratios), and <code>D4 tbl_loans</code> (active loans, overdue counters, and transaction activity). Renders high-level visibility to both Administrator and Staff operators.
+      </li>
+      <li>
+        <strong>Process 5.0 &mdash; Manage Student Information:</strong>
+        Governs the student registry via <code>/api/students</code>. Provides administrative CRUD operations alongside high-speed bulk CSV roster ingestion with automatic field validation and badge generation.
+      </li>
+      <li>
+        <strong>Process 6.0 &mdash; Manage Instrument Inventory:</strong>
+        Manages physical musical assets via <code>/api/instruments</code>. Records asset tags, model designations, category taxonomies, manufacturer serials, baseline mechanical condition, and physical storage locations.
+      </li>
+      <li>
+        <strong>Process 7.0 &mdash; Process Instrument Checkout:</strong>
+        Dual-operator circulation desk executing loans via <code>POST /api/loans/checkout</code>. Reads verified borrower badge and instrument asset tag identifiers from data store <code>D6 tbl_scan_logs</code>, verifies student eligibility in <code>D2 tbl_students</code> and asset availability in <code>D3 tbl_instruments</code>, commits transactions to <code>D4 tbl_loans</code> and <code>D5 tbl_loan_items</code>, transitions the asset to <code>borrowed</code>, and outputs digital checkout receipts to the active operator (Administrator or Staff).
+      </li>
+      <li>
+        <strong>Process 8.0 &mdash; Process Instrument Return:</strong>
+        Dual-operator return counter facilitating physical assessment via <code>POST /api/loans/return</code>. Reads scanned instrument asset identifiers from data store <code>D6 tbl_scan_logs</code>, retrieves active loans from <code>D4 tbl_loans</code> and <code>D5 tbl_loan_items</code>, records inspection grades (<code>good</code>, <code>needs_tuning</code>, <code>minor_repair</code>, <code>severe_damage</code>) and return notes, timestamps the return, and restocks the instrument in <code>D3 tbl_instruments</code>.
+      </li>
+      <li>
+        <strong>Process 9.0 &mdash; Capture and Scan QR Codes:</strong>
+        Optical camera scanning subsystem engineered with HTML5 WebRTC camera access (<code>Html5Qrcode</code>). Ingests live video stream frames or barcode triggers from either operator's workstation, decodes 2D QR finder symbologies, immediately logs the scan event and device telemetry into data store <code>D6 tbl_scan_logs</code> via <code>POST /api/scans</code>, and dispatches decoded identifier strings directly back to the active operator interface without illegal process-to-process coupling.
+      </li>
+      <li>
+        <strong>Process 10.0 &mdash; Generate and Print Reports:</strong>
+        Document and printable asset generation engine. Produces high-resolution printable Student QR Badges from <code>D2 tbl_students</code>, 3&times;8 multi-column QR asset label sticker sheets from <code>D3 tbl_instruments</code>, and comprehensive circulation history/overdue audit reports from <code>D4 tbl_loans</code>.
+      </li>
+    </ul>
+
+  </section>
+
+  <!-- ═══════════════════════════════════════════════════════════════════════════ -->
+  <!-- 5.0 DATA STORE SPECIFICATIONS & DATA DICTIONARY                         -->
+  <!-- ═══════════════════════════════════════════════════════════════════════════ -->
+  <section id="sec-data-stores">
+    <h1>5.0 Data Store Specifications &amp; Data Dictionary</h1>
+    <p>
+      The relational schema is implemented in SQLite (<code>database/schema.sql</code>). Strict foreign key checks, cascading deletions, and uniqueness constraints guarantee database integrity.
+    </p>
+
+    <!-- D1 tbl_users -->
+    <h3>5.1 Data Store D1: tbl_users (Staff &amp; Admin Credentials)</h3>
+    <p>Stores administrative and custodian operator accounts responsible for authorizing loan transactions.</p>
+    <div class="table-container">
+      <table>
+        <thead>
+          <tr>
+            <th>Field Name</th>
+            <th>Data Type</th>
+            <th>Constraints</th>
+            <th>Description &amp; Business Rules</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><code>id</code></td>
+            <td>INTEGER</td>
+            <td>PRIMARY KEY AUTOINCREMENT</td>
+            <td>Surrogate primary key for user identity.</td>
+          </tr>
+          <tr>
+            <td><code>username</code></td>
+            <td>TEXT</td>
+            <td>UNIQUE, NOT NULL</td>
+            <td>Alphanumeric login identifier (e.g., <code>admin</code>, <code>custodian1</code>).</td>
+          </tr>
+          <tr>
+            <td><code>password_hash</code></td>
+            <td>TEXT</td>
+            <td>NOT NULL</td>
+            <td>Cryptographic bcrypt hash (10 salt rounds). Plaintext passwords are never persisted.</td>
+          </tr>
+          <tr>
+            <td><code>full_name</code></td>
+            <td>TEXT</td>
+            <td>NOT NULL</td>
+            <td>Human-readable operator name printed on audit slips.</td>
+          </tr>
+          <tr>
+            <td><code>role</code></td>
+            <td>TEXT</td>
+            <td>CHECK(role IN ('admin', 'custodian'))</td>
+            <td>Role definition. Governs access to inventory CRUD and user registration.</td>
+          </tr>
+          <tr>
+            <td><code>created_at</code></td>
+            <td>DATETIME</td>
+            <td>DEFAULT CURRENT_TIMESTAMP</td>
+            <td>System audit timestamp of account provisioning.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- D2 tbl_students -->
+    <h3>5.2 Data Store D2: tbl_students (Student Borrowers Directory)</h3>
+    <p>Maintains the roster of enrolled students authorized to borrow departmental musical equipment.</p>
+    <div class="table-container">
+      <table>
+        <thead>
+          <tr>
+            <th>Field Name</th>
+            <th>Data Type</th>
+            <th>Constraints</th>
+            <th>Description &amp; Business Rules</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><code>id</code></td>
+            <td>INTEGER</td>
+            <td>PRIMARY KEY AUTOINCREMENT</td>
+            <td>Surrogate primary key.</td>
+          </tr>
+          <tr>
+            <td><code>student_number</code></td>
+            <td>TEXT</td>
+            <td>UNIQUE, NOT NULL, INDEXED</td>
+            <td>Official institutional identification code encoded in student QR badges.</td>
+          </tr>
+          <tr>
+            <td><code>full_name</code></td>
+            <td>TEXT</td>
+            <td>NOT NULL</td>
+            <td>Legal student name displayed during scanner verification.</td>
+          </tr>
+          <tr>
+            <td><code>department_or_org</code></td>
+            <td>TEXT</td>
+            <td>NULLABLE</td>
+            <td>Academic unit or performing ensemble (e.g., University Chorale, BSIT).</td>
+          </tr>
+          <tr>
+            <td><code>contact_number</code></td>
+            <td>TEXT</td>
+            <td>NULLABLE</td>
+            <td>Mobile phone number utilized for overdue loan reminders.</td>
+          </tr>
+          <tr>
+            <td><code>status</code></td>
+            <td>TEXT</td>
+            <td>CHECK(status IN ('active', 'suspended'))</td>
+            <td>Eligibility flag. If <code>suspended</code>, checkout desk rejects loan transactions.</td>
+          </tr>
+          <tr>
+            <td><code>created_at</code></td>
+            <td>DATETIME</td>
+            <td>DEFAULT CURRENT_TIMESTAMP</td>
+            <td>Roster ingestion timestamp.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- D3 tbl_instruments -->
+    <h3>5.3 Data Store D3: tbl_instruments (Physical Musical Asset Inventory)</h3>
+    <p>Authoritative registry of physical instruments, tracking availability and maintenance grading.</p>
+    <div class="table-container">
+      <table>
+        <thead>
+          <tr>
+            <th>Field Name</th>
+            <th>Data Type</th>
+            <th>Constraints</th>
+            <th>Description &amp; Business Rules</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><code>id</code></td>
+            <td>INTEGER</td>
+            <td>PRIMARY KEY AUTOINCREMENT</td>
+            <td>Surrogate primary key.</td>
+          </tr>
+          <tr>
+            <td><code>asset_tag</code></td>
+            <td>TEXT</td>
+            <td>UNIQUE, NOT NULL, INDEXED</td>
+            <td>Physical barcode tag formatted as <code>CATEGORY-XXX</code> (e.g., <code>FLUTE-001</code>).</td>
+          </tr>
+          <tr>
+            <td><code>name</code></td>
+            <td>TEXT</td>
+            <td>NOT NULL</td>
+            <td>Specific instrument model and brand (e.g., Yamaha Standard Flute).</td>
+          </tr>
+          <tr>
+            <td><code>category</code></td>
+            <td>TEXT</td>
+            <td>NOT NULL</td>
+            <td>Instrument family (Woodwind, Brass, Strings, Percussion, Keyboard).</td>
+          </tr>
+          <tr>
+            <td><code>serial_number</code></td>
+            <td>TEXT</td>
+            <td>NULLABLE</td>
+            <td>Manufacturer stamped serial number for physical theft recovery.</td>
+          </tr>
+          <tr>
+            <td><code>condition</code></td>
+            <td>TEXT</td>
+            <td>CHECK(condition IN ('good', 'fair', 'damaged'))</td>
+            <td>Physical structural state evaluated upon check-in.</td>
+          </tr>
+          <tr>
+            <td><code>status</code></td>
+            <td>TEXT</td>
+            <td>CHECK(status IN ('available', 'borrowed', 'maintenance', 'missing'))</td>
+            <td>Current circulation availability state.</td>
+          </tr>
+          <tr>
+            <td><code>notes</code></td>
+            <td>TEXT</td>
+            <td>NULLABLE</td>
+            <td>Custodian remarks, accessory documentation (e.g., includes hard case, strap).</td>
+          </tr>
+          <tr>
+            <td><code>created_at</code></td>
+            <td>DATETIME</td>
+            <td>DEFAULT CURRENT_TIMESTAMP</td>
+            <td>Inventory registration timestamp.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- D4 tbl_loans & D5 tbl_loan_items -->
+    <h3>5.4 Data Stores D4 &amp; D5: tbl_loans &amp; tbl_loan_items (Circulation Transactions)</h3>
+    <p>
+      Implements a master-detail relationship modeling multi-item borrow transactions per student:
+    </p>
+    <div class="table-container">
+      <table>
+        <thead>
+          <tr>
+            <th>Table &amp; Field</th>
+            <th>Data Type</th>
+            <th>Constraints</th>
+            <th>Description</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><code>loans.id</code></td>
+            <td>INTEGER</td>
+            <td>PRIMARY KEY</td>
+            <td>Master transaction ID.</td>
+          </tr>
+          <tr>
+            <td><code>loans.student_id</code></td>
+            <td>INTEGER</td>
+            <td>FK &rarr; students(id) ON DELETE CASCADE</td>
+            <td>Foreign key link to borrower identity.</td>
+          </tr>
+          <tr>
+            <td><code>loans.custodian_id</code></td>
+            <td>INTEGER</td>
+            <td>FK &rarr; users(id) ON DELETE RESTRICT</td>
+            <td>Staff member who processed and authorized the custody release.</td>
+          </tr>
+          <tr>
+            <td><code>loans.borrow_purpose</code></td>
+            <td>TEXT</td>
+            <td>NULLABLE</td>
+            <td>Purpose declaration (e.g., Orchestra Rehearsal, Practical Exam).</td>
+          </tr>
+          <tr>
+            <td><code>loans.borrowed_at</code></td>
+            <td>DATETIME</td>
+            <td>DEFAULT CURRENT_TIMESTAMP</td>
+            <td>Timestamp when checkout transaction committed.</td>
+          </tr>
+          <tr>
+            <td><code>loans.due_date</code></td>
+            <td>DATETIME</td>
+            <td>NOT NULL</td>
+            <td>Calculated deadline. Compared against current time for overdue detection.</td>
+          </tr>
+          <tr>
+            <td><code>loans.status</code></td>
+            <td>TEXT</td>
+            <td>CHECK(status IN ('active', 'returned', 'overdue'))</td>
+            <td>Overall master loan state. Automatically updated during return processing.</td>
+          </tr>
+          <tr>
+            <td><code>loan_items.id</code></td>
+            <td>INTEGER</td>
+            <td>PRIMARY KEY</td>
+            <td>Unique line item record.</td>
+          </tr>
+          <tr>
+            <td><code>loan_items.loan_id</code></td>
+            <td>INTEGER</td>
+            <td>FK &rarr; loans(id) ON DELETE CASCADE</td>
+            <td>Parent master loan transaction reference.</td>
+          </tr>
+          <tr>
+            <td><code>loan_items.instrument_id</code></td>
+            <td>INTEGER</td>
+            <td>FK &rarr; instruments(id) ON DELETE RESTRICT</td>
+            <td>Physical instrument borrowed under this line item.</td>
+          </tr>
+          <tr>
+            <td><code>loan_items.returned_at</code></td>
+            <td>DATETIME</td>
+            <td>NULLABLE</td>
+            <td>Timestamp when physical check-in occurred (NULL while active).</td>
+          </tr>
+          <tr>
+            <td><code>loan_items.return_condition</code></td>
+            <td>TEXT</td>
+            <td>CHECK IN ('good', 'damaged', 'missing')</td>
+            <td>Condition grade logged by custodian upon return inspection.</td>
+          </tr>
+          <tr>
+            <td><code>loan_items.remarks</code></td>
+            <td>TEXT</td>
+            <td>NULLABLE</td>
+            <td>Specific notes regarding damage or missing accessories upon return.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <hr class="divider">
+
+  <!-- ═══════════════════════════════════════════════════════════════════════════ -->
+  <!-- 6.0 CORE MODULE FEATURES & OPERATIONAL WORKFLOWS                           -->
+  <!-- ═══════════════════════════════════════════════════════════════════════════ -->
+  
+    <!-- D6 tbl_scan_logs -->
+    <h3>5.5 Data Store D6: tbl_scan_logs (Optical QR Telemetry &amp; Audit Logs)</h3>
+    <p>
+      Maintains a durable, tamper-evident audit record of every optical video frame capture and barcode scan executed across the platform. Guarantees forensic non-repudiation and tracks whether badges or instrument tags are being scanned at checkout, return, or inventory audit stations.
+    </p>
+    <div class="table-container">
+      <table>
+        <thead>
+          <tr>
+            <th>Field Name</th>
+            <th>Data Type</th>
+            <th>Constraints</th>
+            <th>Description &amp; Business Rules</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><code>id</code></td>
+            <td>INTEGER</td>
+            <td>PRIMARY KEY AUTOINCREMENT</td>
+            <td>Unique surrogate primary key identifying each optical scan event.</td>
+          </tr>
+          <tr>
+            <td><code>scanned_payload</code></td>
+            <td>TEXT</td>
+            <td>NOT NULL</td>
+            <td>Raw decoded string value extracted from the 2D QR finder pattern (e.g. <code>STU-2026-0042</code> or <code>MR-TRP-003</code>).</td>
+          </tr>
+          <tr>
+            <td><code>scan_type</code></td>
+            <td>TEXT</td>
+            <td>NOT NULL</td>
+            <td>Categorization of the scanned entity: <code>student_badge</code>, <code>instrument_tag</code>, or <code>unknown</code> (indexed via <code>idx_scan_logs_payload</code>).</td>
+          </tr>
+          <tr>
+            <td><code>scanned_by_user_id</code></td>
+            <td>INTEGER</td>
+            <td>REFERENCES tbl_users(id) ON DELETE SET NULL</td>
+            <td>Foreign key binding to the authenticated desk operator (Administrator or Staff) who operated the optical sensor.</td>
+          </tr>
+          <tr>
+            <td><code>action_context</code></td>
+            <td>TEXT</td>
+            <td>DEFAULT 'general'</td>
+            <td>Contextual operational workflow triggering the scan: <code>checkout</code>, <code>return</code>, <code>audit</code>, or <code>general</code>.</td>
+          </tr>
+          <tr>
+            <td><code>scanned_at</code></td>
+            <td>DATETIME</td>
+            <td>DEFAULT CURRENT_TIMESTAMP</td>
+            <td>High-precision ISO-8601 server timestamp recorded when the backend logged the optical capture.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+  </section>
+
+  <!-- ═══════════════════════════════════════════════════════════════════════════ -->
+  <!-- 6.0 CORE FUNCTIONAL MODULES & OPERATIONAL WORKFLOWS                         -->
+  <!-- ═══════════════════════════════════════════════════════════════════════════ -->
+  
+    <h1>6.0 Core Functional Modules &amp; Operational Workflows</h1>
+
+    <h2>6.1 Dual-Scan Checkout Desk Workflow</h2>
+    <p>
+      The checkout desk (<code>public/js/checkout.js</code>) enforces a two-stage sequential scan pipeline designed to eliminate improper loans:
+    </p>
+    <ol>
+      <li>
+        <strong>Step 1 — Borrower Verification:</strong> The custodian activates the student scanner (or scans via USB barcode wedge). The system queries <code>GET /api/students/:student_number</code>:
+        <ul>
+          <li>If the student is <code>suspended</code>, the UI locks checkout and displays a red violation card.</li>
+          <li>If the student has active overdue loans, an amber alert is raised notifying the custodian.</li>
+          <li>If the student number does not exist in the database, a <em>Quick-Register Modal</em> automatically appears, enabling the custodian to register the student on the fly without abandoning the desk.</li>
+        </ul>
+      </li>
+      <li>
+        <strong>Step 2 — Instrument Cart Scanning:</strong> Once a valid borrower is loaded, the instrument scanner unlocks. The custodian scans one or multiple instrument asset tags. The system validates availability (<code>status = 'available'</code>) and populates a staging cart.
+      </li>
+      <li>
+        <strong>Step 3 — Atomic Transaction Execution:</strong> Upon clicking <em>Complete Checkout</em>, the client submits <code>POST /api/loans/checkout</code>. The server wraps master and detail inserts in a single transaction (<code>db.transaction()</code>), mutating all items to <code>borrowed</code> status instantaneously.
+      </li>
+    </ol>
+
+    <h2>6.2 Single-Scan Return Desk &amp; Condition Auditing</h2>
+    <p>
+      The return desk (<code>public/js/returns.js</code>) requires zero manual form navigation:
+    </p>
+    <ul>
+      <li><strong>Immediate Asset Resolution:</strong> Scanning any returning instrument tag immediately executes <code>GET /api/loans/scan/:asset_tag</code>, joining <code>loan_items</code>, <code>loans</code>, and <code>students</code> to identify the active borrower and calculate overdue duration in real time.</li>
+      <li><strong>Tri-State Condition Grading:</strong> The custodian inspects the hardware and selects a condition grade:
+        <ul>
+          <li><strong>Good:</strong> Instrument is marked <code>available</code> with <code>good</code> condition.</li>
+          <li><strong>Damaged:</strong> Instrument status automatically mutates to <code>maintenance</code> with <code>damaged</code> condition, removing it from checkout eligibility.</li>
+          <li><strong>Missing:</strong> Instrument status mutates to <code>missing</code>, triggering departmental inquiry.</li>
+        </ul>
+      </li>
+      <li><strong>Automated Master Loan Closure:</strong> The database triggers a count of unreturned items for that loan ID. If all items have been returned, the parent loan status updates to <code>returned</code>.</li>
+    </ul>
+
+    <h2>6.3 QR-Based Asset Tagging &amp; Printable Sticker Layouts</h2>
+    <p>
+      The system generates real, scannable high-density 2D QR codes using the <code>qrcode</code> engine:
+    </p>
+    <ul>
+      <li><strong>High Error Correction (Level 'H'):</strong> All QR codes are encoded with Reed-Solomon Error Correction Level 'H' (30% recovery capability). This ensures that physical stickers on instruments continue to scan reliably even if scratched, smudged, or partially worn from student handling.</li>
+      <li><strong>Avery 2x4 Printable Sheet Grid:</strong> The inventory module (<code>InventoryModule.openPrintModal()</code>) provides a multi-selection interface allowing administrators to select individual or batch assets. The system formats them into a standardized print layout:</li>
+    </ul>
+    <pre><code>/* Print CSS Specification for 2x4 Adhesive Sheet */
+@media print {
+  body * { visibility: hidden; }
+  #print-label-sheet, #print-label-sheet * { visibility: visible; }
+  #print-label-sheet {
+    display: grid !important;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 0.5in;
+    padding: 0.5in;
+  }
+  .print-label-item {
+    border: 1px dashed #94a3b8;
+    padding: 0.25in;
+    text-align: center;
+    page-break-inside: avoid;
+  }
+}</code></pre>
+
+    <h2>6.4 Student ID Batch Importing via Streaming CSV</h2>
+    <p>
+      To prevent manual data entry during academic semester start, <code>routes/students.js</code> implements a streaming multipart CSV pipeline powered by <code>multer</code> and <code>csv-parser</code>:
+    </p>
+    <ul>
+      <li><strong>Header Normalization:</strong> Automatically maps flexible variations of CSV headers (e.g., <code>Student ID</code>, <code>STUDENT_NUMBER</code>, <code>Full Name</code>, <code>Name</code>).</li>
+      <li><strong>Atomic Upsert with Duplicate Immunity:</strong> Ingests rows inside an SQLite transaction using <code>INSERT OR IGNORE</code>. Existing student records remain uncorrupted while newly enrolled students are committed.</li>
+      <li><strong>Detailed Feedback Telemetry:</strong> Returns exact counts of successfully inserted rows, duplicates skipped, and rows containing missing mandatory fields for institutional audit.</li>
+    </ul>
+
+    <h2>6.5 Camera-Based Optical Scanning &amp; Hardware Fallback Engineering</h2>
+    <p>
+      The optical scanning engine handles diverse mobile and desktop hardware constraints:
+    </p>
+    <ul>
+      <li><strong>Continuous Autofocus &amp; Resolution Constraints:</strong> Configured with ideal dimensions of 1280x720 and <code>focusMode: continuous</code>, preventing blurry video feeds on webcams and smartphone cameras.</li>
+      <li><strong>Acoustic &amp; Haptic Sensory Feedback:</strong> On successful QR decode, the browser synthesizes an immediate 880Hz sine wave audio beep for 100ms using the native Web Audio API (<code>AudioContext</code>) and triggers a 100ms tactile vibration (<code>navigator.vibrate(100)</code>) on mobile terminals without external audio asset downloads.</li>
+      <li><strong>Hardware USB Barcode Wedge Compatibility:</strong> Every scan modal includes an input field pre-configured with keyboard event listeners capturing standard carriage-return (<code>Enter</code>) pulses transmitted by handheld USB laser/CCD barcode guns.</li>
+    </ul>
+  
+    <h2>6.6 Staff Account Lifecycle &amp; Administrative Editing Desk</h2>
+    <p>
+      The administrative user management desk (<code>tab-staff</code>) provides complete oversight of authorized operators:
+    </p>
+    <ul>
+      <li><strong>Account Overview:</strong> Displays all registered operators with real-time role badges, system usernames, and active-session indicators.</li>
+      <li><strong>Inline Account Editing Modal (<code>#modal-edit-user</code>):</strong> Clicking the <em>Edit</em> action button (<code>✏️</code>) opens a dedicated modification modal pre-populated with current user parameters. Administrators can modify full names, change usernames, adjust role permissions, or enter a new replacement password. Leaving the password field empty retains the existing credential intact.</li>
+      <li><strong>Defensive Integrity Checks:</strong> The interface enforces client and server validations, immediately surfacing inline alerts if an administrator attempts duplicate username assignment or seeks to demote the sole remaining administrator account.</li>
+    </ul>
+
+    <h2>6.7 Universal Self-Service Profile &amp; Security Credentials Modal</h2>
+    <p>
+      Both administrators and laboratory custodians can manage their own personal identity and access keys:
+    </p>
+    <ul>
+      <li><strong>Interactive Navigation Trigger:</strong> Clicking the user identity badge or the settings gear icon (<code>⚙️</code>) in the persistent topbar navigation opens the <strong>Account Settings Modal</strong> (<code>#modal-user-profile</code>).</li>
+      <li><strong>Verification Pipeline:</strong> Users can update their Full Name, change their Username, and rotate their Password. Security protocols demand entry of the operator's <code>Current Password</code> before any database mutation commits.</li>
+      <li><strong>Reactive Client Hydration:</strong> Upon successful submission, <code>State.updateProfile()</code> refreshes the active session in <code>localStorage</code> and invokes <code>App.renderTopbarProfile()</code>, instantly updating topbar avatars and names across the SPA interface with zero disruption to active inventory workflows.</li>
+    </ul>
+  </section>
+
+  <hr class="divider">
+
+  <!-- ═══════════════════════════════════════════════════════════════════════════ -->
+  <!-- 7.0 COMPREHENSIVE REST API ROUTE REFERENCE                                  -->
+  <!-- ═══════════════════════════════════════════════════════════════════════════ -->
+  <section id="sec-rest-api">
+    <h1>7.0 Comprehensive REST API Route Reference</h1>
+    <p>
+      The following table provides the exhaustive specification for all RESTful API routes implemented in the MusicRoom backend:
+    </p>
+
+    <div class="table-container">
+      <table>
+        <thead>
+          <tr>
+            <th>HTTP Verb</th>
+            <th>Endpoint URI</th>
+            <th>Authorization</th>
+            <th>Request Payload / Query</th>
+            <th>Response Summary &amp; Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><code>POST</code></td>
+            <td><code>/api/auth/login</code></td>
+            <td>Public</td>
+            <td><code>{ username, password }</code></td>
+            <td>200 OK: User session object; 401: Invalid credentials.</td>
+          </tr>
+          <tr>
+            <td><code>POST</code></td>
+            <td><code>/api/auth/logout</code></td>
+            <td>Authenticated</td>
+            <td>None</td>
+            <td>200 OK: Session destroyed.</td>
+          </tr>
+          <tr>
+            <td><code>GET</code></td>
+            <td><code>/api/auth/me</code></td>
+            <td>Authenticated</td>
+            <td>None</td>
+            <td>200 OK: Active session user; 401: Unauthenticated.</td>
+          </tr>
+          <tr>
+            <td><code>GET</code></td>
+            <td><code>/api/users</code></td>
+            <td>Admin Only</td>
+            <td>None</td>
+            <td>200 OK: Array of registered user accounts (admin &amp; staff).</td>
+          </tr>
+          <tr>
+            <td><code>POST</code></td>
+            <td><code>/api/users</code></td>
+            <td>Admin Only</td>
+            <td><code>{ username, password, full_name, role }</code></td>
+            <td>201 Created: New user object; 409: Duplicate username.</td>
+          </tr>
+          <tr>
+            <td><code>PUT</code></td>
+            <td><code>/api/users/:id</code></td>
+            <td>Admin Only</td>
+            <td><code>{ full_name, username, role, password? }</code></td>
+            <td>200 OK: Updated user object; 400: Last admin demotion blocked; 409: Duplicate username.</td>
+          </tr>
+          <tr>
+            <td><code>DELETE</code></td>
+            <td><code>/api/users/:id</code></td>
+            <td>Admin Only</td>
+            <td>URL Param: <code>id</code></td>
+            <td>200 OK: User removed; 400: Cannot delete last administrator.</td>
+          </tr>
+          <tr>
+            <td><code>PUT</code></td>
+            <td><code>/api/users/profile</code></td>
+            <td>Authenticated (Self)</td>
+            <td><code>{ user_id, full_name, username, current_password, new_password? }</code></td>
+            <td>200 OK: Updated user session; 401: Invalid current password; 409: Duplicate username.</td>
+          </tr>
+          <tr>
+            <td><code>PUT</code></td>
+            <td><code>/api/users/me</code></td>
+            <td>Authenticated (Self)</td>
+            <td><code>{ user_id, full_name, username, current_password, new_password? }</code></td>
+            <td>200 OK: Standardized alias for self-service profile and password update.</td>
+          </tr>
+          <tr>
+            <td><code>GET</code></td>
+            <td><code>/api/students</code></td>
+            <td>Authenticated</td>
+            <td><code>?search=&amp;status=</code></td>
+            <td>200 OK: Filtered array of student records.</td>
+          </tr>
+          <tr>
+            <td><code>GET</code></td>
+            <td><code>/api/students/:sn</code></td>
+            <td>Authenticated</td>
+            <td>URL Param: <code>student_number</code></td>
+            <td>200 OK: Student profile + active loan history; 404: Not found.</td>
+          </tr>
+          <tr>
+            <td><code>POST</code></td>
+            <td><code>/api/students</code></td>
+            <td>Authenticated</td>
+            <td><code>{ student_number, full_name, ... }</code></td>
+            <td>201 Created: New student record; 409: Duplicate ID.</td>
+          </tr>
+          <tr>
+            <td><code>PATCH</code></td>
+            <td><code>/api/students/:id</code></td>
+            <td>Authenticated</td>
+            <td><code>{ status, contact_number, ... }</code></td>
+            <td>200 OK: Updated student entity.</td>
+          </tr>
+          <tr>
+            <td><code>POST</code></td>
+            <td><code>/api/students/import-csv</code></td>
+            <td>Admin Only</td>
+            <td>Multipart: <code>file</code> (.csv)</td>
+            <td>200 OK: <code>{ inserted, skipped, errors }</code>.</td>
+          </tr>
+          <tr>
+            <td><code>GET</code></td>
+            <td><code>/api/instruments</code></td>
+            <td>Authenticated</td>
+            <td><code>?status=&amp;category=&amp;search=</code></td>
+            <td>200 OK: Filtered catalog of musical instruments.</td>
+          </tr>
+          <tr>
+            <td><code>GET</code></td>
+            <td><code>/api/instruments/stats</code></td>
+            <td>Authenticated</td>
+            <td>None</td>
+            <td>200 OK: Dashboard counts (total, available, borrowed, etc.).</td>
+          </tr>
+          <tr>
+            <td><code>GET</code></td>
+            <td><code>/api/instruments/:tag</code></td>
+            <td>Authenticated</td>
+            <td>URL Param: <code>asset_tag</code></td>
+            <td>200 OK: Instrument details + current loan info if borrowed.</td>
+          </tr>
+          <tr>
+            <td><code>POST</code></td>
+            <td><code>/api/instruments</code></td>
+            <td>Admin Only</td>
+            <td><code>{ asset_tag, name, category, ... }</code></td>
+            <td>201 Created: New physical asset entity.</td>
+          </tr>
+          <tr>
+            <td><code>POST</code></td>
+            <td><code>/api/instruments/bulk-qr</code></td>
+            <td>Authenticated</td>
+            <td><code>{ asset_tags: [...] }</code></td>
+            <td>200 OK: Array of <code>{ asset_tag, qr_data_url }</code> images.</td>
+          </tr>
+          <tr>
+            <td><code>POST</code></td>
+            <td><code>/api/loans/checkout</code></td>
+            <td>Authenticated</td>
+            <td><code>{ student_id, due_date, instrument_ids }</code></td>
+            <td>201 Created: Master loan record + array of loan item rows.</td>
+          </tr>
+          <tr>
+            <td><code>POST</code></td>
+            <td><code>/api/loans/return</code></td>
+            <td>Authenticated</td>
+            <td><code>{ loan_item_id, instrument_id, return_condition }</code></td>
+            <td>200 OK: Return processed, item status updated.</td>
+          </tr>
+          <tr>
+            <td><code>GET</code></td>
+            <td><code>/api/loans/active</code></td>
+            <td>Authenticated</td>
+            <td>None</td>
+            <td>200 OK: Active loan array with dynamic overdue calculation.</td>
+          </tr>
+          <tr>
+            <td><code>GET</code></td>
+            <td><code>/api/loans/scan/:tag</code></td>
+            <td>Authenticated</td>
+            <td>URL Param: <code>asset_tag</code></td>
+            <td>200 OK: Active loan item and borrower details for check-in.</td>
+          </tr>
+          <tr>
+            <td><code>GET</code></td>
+            <td><code>/api/loans/history</code></td>
+            <td>Authenticated</td>
+            <td><code>?page=1&amp;limit=20</code></td>
+            <td>200 OK: Paginated completed loan audit history.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <hr class="divider">
+
+  <!-- ═══════════════════════════════════════════════════════════════════════════ -->
+  <!-- 8.0 CAPSTONE DEFENSE EVALUATION & MAINTENANCE PROTOCOL                     -->
+  <!-- ═══════════════════════════════════════════════════════════════════════════ -->
+  <section id="sec-defense-summary">
+    <h1>8.0 Capstone Defense Evaluation &amp; Maintenance Protocol</h1>
+
+    <h2>8.1 Operational Hardware &amp; Environmental Prerequisites</h2>
+    <ul>
+      <li><strong>Server Workstation:</strong> Any modern standard computer running Windows 10/11, macOS, or Ubuntu Linux equipped with Node.js v18.0 or higher.</li>
+      <li><strong>Client Operating Terminals:</strong> Standard Google Chrome, Mozilla Firefox, or Safari browser on desktop, Chromebook, iPad, or Android tablet.</li>
+      <li><strong>Physical Optical Scanners:</strong> Standard device webcams, smartphone cameras, or plug-and-play USB 1D/2D handheld barcode scanner guns.</li>
+    </ul>
+
+    <h2>8.2 Database Backup &amp; Disaster Recovery Strategy</h2>
+    <p>
+      Because SQLite stores the entire state in a single file (<code>database/inventory.db</code>), scheduled backup is extraordinarily simple and resilient:
+    </p>
+    <ol>
+      <li><strong>Live Safe Snapshot:</strong> Utilizing better-sqlite3, administrators can execute the SQLite online backup API or copy the database while WAL mode is active:
+        <pre><code>// Example safe hot backup CLI
+sqlite3 database/inventory.db ".backup database/backups/inventory_backup_$(date +%Y%m%d).db"</code></pre>
+      </li>
+      <li><strong>Zero Network Dependency:</strong> Unlike cloud systems vulnerable to campus internet outages, MusicRoom continues checking in and out instruments entirely over the local school WiFi or wired LAN.</li>
+    </ol>
+
+    <h2>8.3 Formal Project Conclusion</h2>
+    <p>
+      The MusicRoom QR-Based Inventory &amp; Borrowing System provides a complete, modern, and mathematically verifiable replacement for paper logbooks. By combining role-based security, continuous optical scanning, Write-Ahead Logging concurrency, and comprehensive audit history, the system eliminates administrative overhead, eradicates equipment attrition, and elevates institutional inventory governance to professional standards.
+    </p>
+  </section>
+
+</div>
+
+</body>
+</html>
