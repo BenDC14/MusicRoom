@@ -82,6 +82,17 @@ function initializeSchema() {
       FOREIGN KEY (instrument_id) REFERENCES instruments(id) ON UPDATE CASCADE
     );
 
+    -- QR Code Optical Scan Audit Logs Table
+    CREATE TABLE IF NOT EXISTS scan_logs (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      scanned_payload TEXT NOT NULL,
+      scan_type TEXT CHECK(scan_type IN ('student_badge', 'instrument_tag', 'unknown')) DEFAULT 'unknown',
+      scanned_by_user_id INTEGER,
+      action_context TEXT CHECK(action_context IN ('checkout', 'return', 'inventory', 'general')) DEFAULT 'general',
+      scanned_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      FOREIGN KEY (scanned_by_user_id) REFERENCES users(id) ON DELETE SET NULL
+    );
+
     -- Indexes for common queries
     CREATE INDEX IF NOT EXISTS idx_users_username ON users(username);
     CREATE INDEX IF NOT EXISTS idx_students_number ON students(student_number);
@@ -91,6 +102,8 @@ function initializeSchema() {
     CREATE INDEX IF NOT EXISTS idx_loans_status ON loans(status);
     CREATE INDEX IF NOT EXISTS idx_loan_items_loan ON loan_items(loan_id);
     CREATE INDEX IF NOT EXISTS idx_loan_items_instrument ON loan_items(instrument_id);
+    CREATE INDEX IF NOT EXISTS idx_scan_logs_payload ON scan_logs(scanned_payload);
+    CREATE INDEX IF NOT EXISTS idx_scan_logs_timestamp ON scan_logs(scanned_at);
   `);
 }
 

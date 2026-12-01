@@ -247,10 +247,10 @@ router.post('/import-csv', (req, res) => {
     if (hasHeader) {
       startIndex = 1;
       firstRow.forEach((col, idx) => {
-        if (col.includes('student') || col.includes('number') || col.includes('id')) colMap.student_number = idx;
-        else if (col.includes('name')) colMap.full_name = idx;
+        if (col.includes('contact') || col.includes('phone') || col.includes('mobile')) colMap.contact_number = idx;
         else if (col.includes('dept') || col.includes('org') || col.includes('course')) colMap.department_or_org = idx;
-        else if (col.includes('contact') || col.includes('phone') || col.includes('mobile')) colMap.contact_number = idx;
+        else if (col.includes('name')) colMap.full_name = idx;
+        else if (col.includes('student') || col.includes('number') || col.includes('id')) colMap.student_number = idx;
       });
     }
 
@@ -363,6 +363,11 @@ router.delete('/:id', (req, res) => {
     const activeLoans = db.prepare("SELECT COUNT(*) AS count FROM loans WHERE student_id = ? AND status = 'active'").get(id).count;
     if (activeLoans > 0) {
       return res.status(400).json({ error: `Cannot delete student with ${activeLoans} active loan(s).` });
+    }
+
+    const totalLoans = db.prepare('SELECT COUNT(*) AS count FROM loans WHERE student_id = ?').get(id).count;
+    if (totalLoans > 0) {
+      return res.status(400).json({ error: 'Cannot delete student who has existing loan history records. Suspend the student instead.' });
     }
 
     db.prepare('DELETE FROM students WHERE id = ?').run(id);

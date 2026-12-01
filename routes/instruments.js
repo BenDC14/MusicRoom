@@ -260,6 +260,11 @@ router.delete('/:id', (req, res) => {
       return res.status(400).json({ error: `Cannot delete ${existing.asset_tag} because it is currently borrowed.` });
     }
 
+    const historyCount = db.prepare('SELECT COUNT(*) AS count FROM loan_items WHERE instrument_id = ?').get(id).count;
+    if (historyCount > 0) {
+      return res.status(400).json({ error: `Cannot delete ${existing.asset_tag} because it is referenced in loan history records.` });
+    }
+
     db.prepare('DELETE FROM instruments WHERE id = ?').run(id);
 
     return res.json({

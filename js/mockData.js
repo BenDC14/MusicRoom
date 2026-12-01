@@ -9,19 +9,78 @@ const STORAGE_KEYS = {
   CURRENT_USER: 'mr_current_user',
 };
 
-// ── QR Code generator (Official QRCode.toDataURL) ──────────
-async function generateQRDataURL(text) {
-  if (!text) return '';
+// ── QR Code generator (Branded Framed QR with Quiet Zone) ──
+const QR_FRAME_COLORS = {
+  instrument: '#4f46e5', // MusicRoom Indigo
+  student:    '#1e293b', // MusicRoom Deep Slate Navy
+};
+
+function frameQRDataURL(rawUrl, frameColor = '#4f46e5', totalSize = 288, padding = 24) {
   return new Promise((resolve) => {
     try {
+      if (typeof document === 'undefined' || typeof Image === 'undefined') {
+        resolve(rawUrl);
+        return;
+      }
+      const img = new Image();
+      img.onload = () => {
+        try {
+          const canvas = document.createElement('canvas');
+          canvas.width = totalSize;
+          canvas.height = totalSize;
+          const ctx = canvas.getContext('2d');
+          if (!ctx) {
+            resolve(rawUrl);
+            return;
+          }
+          // Outer solid brand frame
+          ctx.fillStyle = frameColor;
+          ctx.fillRect(0, 0, totalSize, totalSize);
+          // Pure white quiet-zone QR centered inside the frame
+          const innerSize = totalSize - padding * 2;
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(padding, padding, innerSize, innerSize);
+          ctx.imageSmoothingEnabled = false;
+          ctx.drawImage(img, padding, padding, innerSize, innerSize);
+          resolve(canvas.toDataURL('image/png'));
+        } catch (err) {
+          console.warn('frameQRDataURL canvas error:', err);
+          resolve(rawUrl);
+        }
+      };
+      img.onerror = () => resolve(rawUrl);
+      img.src = rawUrl;
+    } catch (_) {
+      resolve(rawUrl);
+    }
+  });
+}
+
+async function generateQRDataURL(text, options = {}) {
+  if (!text) return '';
+  const variant = options.variant || 'instrument';
+  const frameColor = options.frameColor || QR_FRAME_COLORS[variant] || QR_FRAME_COLORS.instrument;
+  const qrOpts = {
+    width: 240,
+    margin: 3,
+    errorCorrectionLevel: 'M',
+    color: { dark: '#000000', light: '#ffffff' }
+  };
+
+  return new Promise((resolve) => {
+    const finish = (rawUrl) => {
+      if (!rawUrl) { resolve(''); return; }
+      frameQRDataURL(rawUrl, frameColor, 288, 24).then(resolve);
+    };
+
+    try {
       if (typeof QRCode !== 'undefined' && typeof QRCode.toDataURL === 'function') {
-        QRCode.toDataURL(text, { width: 180, margin: 1, errorCorrectionLevel: 'M' }, (err, url) => {
+        QRCode.toDataURL(text, qrOpts, (err, url) => {
           if (!err && url) {
-            resolve(url);
+            finish(url);
           } else {
-            // Also attempt Promise-based invocation if callback yielded error/null
-            QRCode.toDataURL(text, { width: 180, margin: 1, errorCorrectionLevel: 'M' })
-              .then(resolve)
+            QRCode.toDataURL(text, qrOpts)
+              .then(finish)
               .catch((e) => {
                 console.warn('QRCode generation failed:', e);
                 resolve('');

@@ -70,7 +70,7 @@ const CheckoutModule = (() => {
       const data = await apiFetch(`/api/students/${encodeURIComponent(studentNumber)}`);
 
       if (data.status === 'suspended') {
-        toast(`⛔ ${data.full_name} is SUSPENDED. Cannot checkout.`, 'error', 5000);
+        toast(`${data.full_name} is SUSPENDED. Cannot checkout.`, 'error', 5000);
         renderStudentCard(data, true);
         return;
       }
@@ -81,7 +81,7 @@ const CheckoutModule = (() => {
       // Warn if student has overdue items
       const overdueLoans = (data.active_loans || []).filter(l => isOverdue(l.due_date));
       if (overdueLoans.length > 0) {
-        toast(`⚠️ ${data.full_name} has ${overdueLoans.length} overdue loan(s).`, 'warning', 5000);
+        toast(`${data.full_name} has ${overdueLoans.length} overdue loan(s).`, 'warning', 5000);
       } else {
         toast(`Student verified: ${data.full_name}`, 'success');
       }
@@ -102,8 +102,8 @@ const CheckoutModule = (() => {
         <div class="student-avatar">${initials}</div>
         <div>
           <div class="name">${student.full_name}
-            ${suspended ? '<span class="badge badge-suspended" style="margin-left:0.4rem;">🚫 Suspended</span>' : ''}
-            ${overdueCount > 0 ? `<span class="badge badge-overdue" style="margin-left:0.4rem;">🚨 ${overdueCount} Overdue</span>` : ''}
+            ${suspended ? '<span class="badge badge-suspended" style="margin-left:0.4rem;">Suspended</span>' : ''}
+            ${overdueCount > 0 ? `<span class="badge badge-overdue" style="margin-left:0.4rem;">${overdueCount} Overdue</span>` : ''}
           </div>
           <div class="meta">ID: <span class="font-mono">${student.student_number}</span></div>
           <div class="org">${student.department_or_org || 'No org listed'}</div>
@@ -263,7 +263,7 @@ const CheckoutModule = (() => {
     if (!dueDate) { toast('Select a due date.', 'warning'); return; }
 
     const btn = document.getElementById('confirm-checkout-btn');
-    btn.disabled = true; btn.textContent = '⏳ Processing...';
+    btn.disabled = true; btn.textContent = 'Processing...';
 
     try {
       const result = await apiFetch('/api/loans/checkout', {
@@ -276,13 +276,13 @@ const CheckoutModule = (() => {
         }),
       });
 
-      toast(`✅ Checkout successful! Loan #${result.id} — ${result.items.length} item(s)`, 'success', 5000);
+      toast(`Checkout successful! Loan #${result.id} — ${result.items.length} item(s)`, 'success', 5000);
       clearAll();
       App.loadStats();
     } catch (err) {
       toast('Checkout failed: ' + err.message, 'error');
     } finally {
-      btn.disabled = false; btn.textContent = '✅ Confirm Checkout';
+      btn.disabled = false; btn.textContent = 'Confirm Checkout';
     }
   }
 

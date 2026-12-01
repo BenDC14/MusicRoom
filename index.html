@@ -9,8 +9,9 @@
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- Google Fonts via CSS -->
   <link rel="stylesheet" href="css/style.css" />
-  <!-- html5-qrcode -->
-  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+  <!-- QR scanners (local offline bundles) -->
+  <script src="js/jsQR.min.js"></script>
+  <script src="js/html5-qrcode.min.js"></script>
   <!-- Official QRCode browser bundle (local + CDN) -->
   <script src="js/qrcode.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/qrcode/build/qrcode.min.js"></script>
@@ -51,7 +52,7 @@
 <aside id="sidebar">
   <!-- Logo -->
   <div class="flex items-center gap-3 px-5 py-5 border-b border-slate-700">
-    <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-indigo-400 to-violet-500 flex items-center justify-center text-white text-lg shadow-lg flex-shrink-0">🎵</div>
+    <div class="w-9 h-9 rounded-xl bg-indigo-600 flex items-center justify-center text-white font-bold text-sm shadow-md flex-shrink-0">MR</div>
     <div>
       <div class="text-white font-bold text-sm leading-tight">MusicRoom</div>
       <div class="text-slate-400 text-xs">Instrument Inventory</div>
@@ -61,28 +62,34 @@
   <!-- Nav Links -->
   <nav class="flex-1 pt-3 pb-4 overflow-y-auto">
     <div class="px-4 pt-2 pb-1">
+      <div class="text-slate-600 text-xs font-semibold uppercase tracking-widest">Overview</div>
+    </div>
+    <button class="nav-item active w-full text-left" data-tab="dashboard">
+      <span class="nav-icon font-mono font-bold text-xs">&#9670;</span> Dashboard
+    </button>
+    <div class="px-4 pt-3 pb-1">
       <div class="text-slate-600 text-xs font-semibold uppercase tracking-widest">Transactions</div>
     </div>
-    <button class="nav-item active w-full text-left" data-tab="checkout">
-      <span class="nav-icon">📤</span> Checkout Desk
+    <button class="nav-item w-full text-left" data-tab="checkout">
+      <span class="nav-icon font-mono font-bold text-xs">&gt;</span> Checkout Desk
     </button>
     <button class="nav-item w-full text-left" data-tab="return">
-      <span class="nav-icon">📥</span> Return Desk
+      <span class="nav-icon font-mono font-bold text-xs">&lt;</span> Return Desk
     </button>
     <button class="nav-item w-full text-left" data-tab="loans">
-      <span class="nav-icon">📋</span> Active Loans
+      <span class="nav-icon font-mono font-bold text-xs">#</span> Active Loans
     </button>
     <div id="sidebar-mgmt-header" class="px-4 pt-4 pb-1">
       <div class="text-slate-600 text-xs font-semibold uppercase tracking-widest">Management</div>
     </div>
     <button class="nav-item w-full text-left" data-tab="inventory">
-      <span class="nav-icon">🎸</span> Inventory
+      <span class="nav-icon font-mono font-bold text-xs">*</span> Inventory
     </button>
     <button class="nav-item w-full text-left" data-tab="students">
-      <span class="nav-icon">🎓</span> Students
+      <span class="nav-icon font-mono font-bold text-xs">@</span> Students
     </button>
     <button class="nav-item w-full text-left" data-tab="staff">
-      <span class="nav-icon">👥</span> Staff Accounts
+      <span class="nav-icon font-mono font-bold text-xs">&amp;</span> Staff Accounts
     </button>
   </nav>
 </aside>
@@ -96,15 +103,15 @@
   <header id="topbar">
     <!-- Mobile Hamburger -->
     <button id="hamburger-btn" class="btn btn-ghost btn-icon mr-1 lg:hidden">☰</button>
-    <h1 class="font-bold text-slate-800 text-base" id="topbar-title">Checkout Desk</h1>
+    <h1 class="font-bold text-slate-800 text-base" id="topbar-title">MusicRoom Dashboard</h1>
 
     <!-- Stats Strip (desktop) -->
     <div class="hidden md:flex items-center gap-1 ml-4 text-xs font-semibold">
       <span class="px-2 py-1 rounded-full bg-slate-100 text-slate-600">Total: <span id="stat-total" class="text-slate-900">—</span></span>
-      <span class="px-2 py-1 rounded-full bg-emerald-50 text-emerald-700">✅ <span id="stat-available">—</span></span>
-      <span class="px-2 py-1 rounded-full bg-blue-50 text-blue-700">🔵 <span id="stat-borrowed">—</span></span>
-      <span class="px-2 py-1 rounded-full bg-amber-50 text-amber-700">🔧 <span id="stat-maintenance">—</span></span>
-      <span class="px-2 py-1 rounded-full bg-red-50 text-red-700">❓ <span id="stat-missing">—</span></span>
+      <span class="px-2 py-1 rounded-full bg-emerald-50 text-emerald-700">Available: <span id="stat-available">—</span></span>
+      <span class="px-2 py-1 rounded-full bg-blue-50 text-blue-700">Borrowed: <span id="stat-borrowed">—</span></span>
+      <span class="px-2 py-1 rounded-full bg-amber-50 text-amber-700">Maint: <span id="stat-maintenance">—</span></span>
+      <span class="px-2 py-1 rounded-full bg-red-50 text-red-700">Missing: <span id="stat-missing">—</span></span>
     </div>
 
     <!-- Topbar Profile (populated by JS) -->
@@ -116,34 +123,167 @@
 
     <!-- Mobile Stats Cards -->
     <div class="grid grid-cols-2 gap-3 md:grid-cols-5 md:hidden" id="mobile-stats">
-      <div class="stat-card bg-white border border-slate-200" data-icon="🎸">
+      <div class="stat-card bg-white border border-slate-200" >
         <div class="text-xs text-slate-500 font-semibold uppercase tracking-wide">Total</div>
         <div class="text-2xl font-extrabold text-slate-900 mt-1" id="stat-total-m">—</div>
       </div>
-      <div class="stat-card bg-emerald-50 border border-emerald-200" data-icon="✅">
+      <div class="stat-card bg-emerald-50 border border-emerald-200" >
         <div class="text-xs text-emerald-600 font-semibold uppercase tracking-wide">Available</div>
         <div class="text-2xl font-extrabold text-emerald-700 mt-1" id="stat-available-m">—</div>
       </div>
-      <div class="stat-card bg-blue-50 border border-blue-200" data-icon="📤">
+      <div class="stat-card bg-blue-50 border border-blue-200" >
         <div class="text-xs text-blue-600 font-semibold uppercase tracking-wide">Borrowed</div>
         <div class="text-2xl font-extrabold text-blue-700 mt-1" id="stat-borrowed-m">—</div>
       </div>
-      <div class="stat-card bg-amber-50 border border-amber-200" data-icon="🔧">
+      <div class="stat-card bg-amber-50 border border-amber-200" >
         <div class="text-xs text-amber-600 font-semibold uppercase tracking-wide">Maint.</div>
         <div class="text-2xl font-extrabold text-amber-700 mt-1" id="stat-maintenance-m">—</div>
       </div>
-      <div class="stat-card bg-red-50 border border-red-200" data-icon="❓">
+      <div class="stat-card bg-red-50 border border-red-200" >
         <div class="text-xs text-red-600 font-semibold uppercase tracking-wide">Missing</div>
         <div class="text-2xl font-extrabold text-red-700 mt-1" id="stat-missing-m">—</div>
       </div>
     </div>
 
+        <!-- ╔══════════════════════════════╗
+         ║   TAB: EXECUTIVE DASHBOARD   ║
+         ╚══════════════════════════════╝ -->
+    <section id="tab-dashboard" class="tab-section space-y-5">
+      <!-- Title & Live Clock -->
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+        <div>
+          <h2 class="section-title">Music Department Overview</h2>
+          <p class="section-sub">Live monitoring of instruments, active student borrowings, and registry health</p>
+        </div>
+        <div class="text-xs text-slate-500 font-medium bg-white px-3.5 py-1.5 rounded-lg border border-slate-200 self-start sm:self-auto flex items-center gap-2 shadow-sm">
+          <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+          <span>Status: <strong class="text-slate-800">Operational</strong> &nbsp;&middot;&nbsp; <span id="dash-clock" class="font-mono text-slate-600"></span></span>
+        </div>
+      </div>
+
+      <!-- KPI Metrics Grid (5 cards) -->
+      <div class="grid grid-cols-2 md:grid-cols-5 gap-3.5">
+        <div class="bg-white rounded-xl p-4 border border-slate-200 shadow-sm hover:border-slate-300 transition-all">
+          <div class="text-xs font-semibold text-slate-500 uppercase tracking-wide">Total Inventory</div>
+          <div class="text-2xl font-black text-slate-900 mt-1" id="dash-stat-total">&mdash;</div>
+          <div class="text-[11px] text-slate-400 mt-1">Cataloged in database</div>
+        </div>
+        <div class="bg-emerald-50/70 rounded-xl p-4 border border-emerald-200 shadow-sm hover:border-emerald-300 transition-all">
+          <div class="text-xs font-semibold text-emerald-700 uppercase tracking-wide">Available Now</div>
+          <div class="text-2xl font-black text-emerald-700 mt-1" id="dash-stat-available">&mdash;</div>
+          <div class="text-[11px] text-emerald-600/80 mt-1">Ready for checkout</div>
+        </div>
+        <div class="bg-blue-50/70 rounded-xl p-4 border border-blue-200 shadow-sm hover:border-blue-300 transition-all">
+          <div class="text-xs font-semibold text-blue-700 uppercase tracking-wide">Checked Out</div>
+          <div class="text-2xl font-black text-blue-700 mt-1" id="dash-stat-borrowed">&mdash;</div>
+          <div class="text-[11px] text-blue-600/80 mt-1">Currently in use</div>
+        </div>
+        <div class="bg-amber-50/70 rounded-xl p-4 border border-amber-200 shadow-sm hover:border-amber-300 transition-all">
+          <div class="text-xs font-semibold text-amber-700 uppercase tracking-wide">Overdue Loans</div>
+          <div class="text-2xl font-black text-amber-700 mt-1" id="dash-stat-overdue">&mdash;</div>
+          <div class="text-[11px] text-amber-600/80 mt-1">Action required</div>
+        </div>
+        <div class="bg-indigo-50/70 rounded-xl p-4 border border-indigo-200 shadow-sm hover:border-indigo-300 transition-all">
+          <div class="text-xs font-semibold text-indigo-700 uppercase tracking-wide">Borrowers</div>
+          <div class="text-2xl font-black text-indigo-700 mt-1" id="dash-stat-students">&mdash;</div>
+          <div class="text-[11px] text-indigo-600/80 mt-1">Registered student passes</div>
+        </div>
+      </div>
+
+      <!-- Quick Operations Hub -->
+      <div class="bg-slate-50 border border-slate-200 rounded-xl p-3.5 flex flex-wrap items-center justify-between gap-3">
+        <div class="text-xs font-bold text-slate-700 uppercase tracking-wider flex items-center gap-1.5">
+          <span>Quick Operations:</span>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <button class="btn btn-primary btn-sm" onclick="App.showTab('checkout')">
+            New Checkout
+          </button>
+          <button class="btn btn-secondary btn-sm" onclick="App.showTab('return')">
+            Process Return
+          </button>
+          <button class="btn btn-secondary btn-sm" id="dash-btn-add-inv" onclick="InventoryView.openAdd()">
+            Add Instrument
+          </button>
+          <button class="btn btn-secondary btn-sm" id="dash-btn-reg-stu" onclick="StudentsView.openAdd()">
+            Register Student
+          </button>
+          <button class="btn btn-ghost btn-sm text-slate-600" onclick="App.showTab('loans')">
+            View All Loans &rarr;
+          </button>
+        </div>
+      </div>
+
+      <!-- Main 2-Column Split: Overdue Warnings & Category Breakdown -->
+      <div class="grid lg:grid-cols-3 gap-5">
+        <!-- Left: Overdue Follow-ups (2 cols) -->
+        <div class="lg:col-span-2 card p-5 space-y-3.5">
+          <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+            <div>
+              <h3 class="font-bold text-slate-900 text-sm">Urgent: Overdue Borrowings</h3>
+              <p class="text-xs text-slate-400 mt-0.5">Students who have passed their return deadline</p>
+            </div>
+            <button class="btn btn-ghost btn-sm text-xs text-slate-500" onclick="App.showTab('loans')">Audit All Loans</button>
+          </div>
+          <div id="dash-overdue-list" class="space-y-2.5">
+            <div class="p-6 text-center text-slate-400 text-xs">Checking overdue status...</div>
+          </div>
+        </div>
+
+        <!-- Right: Inventory Breakdown (1 col) -->
+        <div class="card p-5 space-y-4">
+          <div class="border-b border-slate-100 pb-3">
+            <h3 class="font-bold text-slate-900 text-sm">Inventory Categories</h3>
+            <p class="text-xs text-slate-400 mt-0.5">Asset distribution by family</p>
+          </div>
+          <div id="dash-categories" class="space-y-1">
+            <div class="text-xs text-slate-400 py-2">Loading categories...</div>
+          </div>
+
+          <div class="pt-3 border-t border-slate-100">
+            <div class="text-xs font-bold text-slate-700 uppercase tracking-wide mb-2.5">Gear Condition</div>
+            <div id="dash-conditions">
+              <div class="text-xs text-slate-400">Loading conditions...</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Recent Transactions Feed Table -->
+      <div class="card p-5 space-y-3">
+        <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+          <div>
+            <h3 class="font-bold text-slate-900 text-sm">Recent Activity Log</h3>
+            <p class="text-xs text-slate-400 mt-0.5">Latest instrument checkouts and returns</p>
+          </div>
+          <button class="btn btn-secondary btn-sm" onclick="App.showTab('loans')">Full History</button>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Borrower</th>
+                <th>Student ID</th>
+                <th>Instrument</th>
+                <th>Asset Tag</th>
+                <th>Date</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody id="dash-recent-tbody">
+              <tr><td colspan="6" class="text-center py-6 text-slate-400 text-xs">Loading activity...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
     <!-- ╔══════════════════════════════╗
          ║   TAB: CHECKOUT DESK         ║
          ╚══════════════════════════════╝ -->
-    <section id="tab-checkout" class="tab-section space-y-4">
+    <section id="tab-checkout" class="tab-section space-y-4 hidden">
       <div>
-        <h2 class="section-title">📤 Checkout Desk</h2>
+        <h2 class="section-title">Checkout Desk</h2>
         <p class="section-sub">Dual-scan: Student QR → Instrument tags → Confirm</p>
       </div>
 
@@ -154,14 +294,14 @@
           <div class="flex items-center justify-between">
             <h3 class="font-bold text-slate-700 text-sm uppercase tracking-wide">① Scan Student</h3>
             <button id="co-scan-student-btn" class="btn btn-primary gap-2">
-              <span>📷</span> Scan QR
+              Scan QR
             </button>
           </div>
 
           <!-- Student result -->
           <div id="co-student-area">
             <div class="text-center py-6 border-2 border-dashed border-slate-200 rounded-xl text-slate-400">
-              <div class="text-3xl mb-1">👤</div>
+              <div class="text-xs font-semibold text-slate-400 mb-1">[ No Student Selected ]</div>
               <p class="text-sm">No student scanned yet.</p>
               <p class="text-xs">Click "Scan QR" or type below.</p>
             </div>
@@ -183,7 +323,7 @@
           <div class="flex items-center justify-between">
             <h3 class="font-bold text-slate-700 text-sm uppercase tracking-wide">② Scan Instruments</h3>
             <button id="co-scan-instrument-btn" class="btn btn-primary gap-2">
-              <span>🎵</span> Scan Tag
+              Scan Tag
             </button>
           </div>
 
@@ -200,7 +340,7 @@
           <!-- Cart -->
           <div id="co-cart-area">
             <div class="text-center py-6 border-2 border-dashed border-slate-200 rounded-xl text-slate-400">
-              <div class="text-3xl mb-1">🎸</div>
+              <div class="text-xs font-semibold text-slate-400 mb-1">[ No Instrument Selected ]</div>
               <p class="text-sm">No instruments added yet.</p>
               <p class="text-xs">Scan or type asset tags above.</p>
             </div>
@@ -220,9 +360,9 @@
             </div>
             <div class="flex gap-2">
               <button id="co-confirm-btn" class="btn btn-success btn-lg flex-1" disabled>
-                ✅ Confirm Checkout
+                Confirm Checkout
               </button>
-              <button id="co-clear-btn" class="btn btn-ghost">🗑 Clear</button>
+              <button id="co-clear-btn" class="btn btn-ghost">Clear</button>
             </div>
           </div>
         </div>
@@ -234,7 +374,7 @@
          ╚══════════════════════════════╝ -->
     <section id="tab-return" class="tab-section hidden space-y-4">
       <div>
-        <h2 class="section-title">📥 Return Desk</h2>
+        <h2 class="section-title">Return Desk</h2>
         <p class="section-sub">Scan the returning instrument to pull up loan details.</p>
       </div>
 
@@ -244,7 +384,7 @@
           <h3 class="font-bold text-slate-700 text-sm uppercase tracking-wide">Scan Instrument</h3>
 
           <button id="ret-scan-btn" class="btn btn-primary btn-full btn-lg gap-2">
-            <span>📷</span> Open Camera Scanner
+            Open Camera Scanner
           </button>
 
           <div>
@@ -257,7 +397,7 @@
           </div>
 
           <div class="text-xs text-slate-400 p-3 bg-slate-50 rounded-lg">
-            <strong>💡 Demo tip:</strong> Type one of these to test:
+            <strong>Tip:</strong> Type one of these to test:
             <div class="font-mono mt-1 space-y-0.5">
               <div>• FLUTE-001 (borrowed by Maria Santos, <span class="text-red-500 font-bold">OVERDUE</span>)</div>
               <div>• VIOLIN-001 (borrowed by Maria Santos)</div>
@@ -272,7 +412,7 @@
 
           <div id="ret-info-area">
             <div class="text-center py-8 text-slate-400">
-              <div class="text-4xl mb-2">📥</div>
+              <div class="text-xs font-semibold text-slate-400 mb-2">[ No Pending Return ]</div>
               <p class="text-sm">Scan or type an instrument asset tag to begin.</p>
             </div>
           </div>
@@ -282,9 +422,9 @@
             <div class="border-t border-slate-100 pt-3">
               <label class="form-label">Return Condition</label>
               <div class="flex gap-2 mt-2">
-                <button id="cond-good"    class="condition-btn cond-good">✅<br/><span class="text-xs">Good / Intact</span></button>
-                <button id="cond-damaged" class="condition-btn cond-damaged">⚠️<br/><span class="text-xs">Damaged</span></button>
-                <button id="cond-missing" class="condition-btn cond-missing">❌<br/><span class="text-xs">Missing / Lost</span></button>
+                <button id="cond-good"    class="condition-btn cond-good"><span class="text-xs font-bold">Good / Intact</span></button>
+                <button id="cond-damaged" class="condition-btn cond-damaged"><span class="text-xs font-bold">Damaged</span></button>
+                <button id="cond-missing" class="condition-btn cond-missing"><span class="text-xs font-bold">Missing / Lost</span></button>
               </div>
             </div>
             <div>
@@ -293,9 +433,9 @@
             </div>
             <div class="flex gap-2">
               <button id="ret-confirm-btn" class="btn btn-success btn-lg flex-1" disabled>
-                📥 Confirm Return
+                Confirm Return
               </button>
-              <button id="ret-clear-btn" class="btn btn-ghost">🔄 Reset</button>
+              <button id="ret-clear-btn" class="btn btn-ghost">Reset</button>
             </div>
           </div>
         </div>
@@ -308,13 +448,13 @@
     <section id="tab-loans" class="tab-section hidden space-y-4">
       <div class="flex items-start justify-between gap-4 flex-wrap">
         <div>
-          <h2 class="section-title">📋 Active Loans</h2>
+          <h2 class="section-title">Active Loans</h2>
           <p class="section-sub">All currently checked-out instruments. Overdue rows are highlighted.</p>
         </div>
         <div class="flex gap-2">
           <input class="form-input" style="max-width:220px;" id="loans-search" type="text"
             placeholder="Search borrower..." oninput="LoansView.renderActive()" />
-          <button class="btn btn-secondary" onclick="LoansView.load()">🔄</button>
+          <button class="btn btn-secondary" onclick="LoansView.load()">Refresh</button>
         </div>
       </div>
 
@@ -340,7 +480,7 @@
         <div class="flex items-center justify-between p-4 cursor-pointer hover:bg-slate-50 transition-colors"
           onclick="LoansView.toggleHistory()">
           <div>
-            <h3 class="font-bold text-slate-700">📜 Loan History</h3>
+            <h3 class="font-bold text-slate-700">Loan History</h3>
             <p class="text-xs text-slate-400">Completed / returned loans</p>
           </div>
           <span id="history-toggle-icon" class="text-slate-400 text-sm font-bold">▼</span>
@@ -366,12 +506,12 @@
     <section id="tab-inventory" class="tab-section hidden space-y-4">
       <div class="flex items-start justify-between gap-3 flex-wrap">
         <div>
-          <h2 class="section-title">🎸 Instrument Inventory</h2>
+          <h2 class="section-title">Instrument Inventory</h2>
           <p class="section-sub">Manage all physical instruments and generate QR asset labels.</p>
         </div>
         <div class="flex gap-2 flex-wrap">
           <button class="btn btn-primary no-print" onclick="InventoryView.openAdd()">+ Add Instrument</button>
-          <button class="btn btn-secondary no-print" onclick="InventoryView.openPrintModal()">🖨 Print Labels</button>
+          <button class="btn btn-secondary no-print" onclick="InventoryView.openPrintModal()">Print Labels</button>
         </div>
       </div>
 
@@ -411,13 +551,13 @@
     <section id="tab-students" class="tab-section hidden space-y-4">
       <div class="flex items-start justify-between gap-3 flex-wrap">
         <div>
-          <h2 class="section-title">🎓 Student Directory</h2>
+          <h2 class="section-title">Student Directory</h2>
           <p class="section-sub">Manage student borrower profiles and bulk import via CSV.</p>
         </div>
         <div class="flex gap-2 flex-wrap">
           <button class="btn btn-primary" onclick="StudentsView.openAdd()">+ Add Student</button>
-          <button class="btn btn-secondary" onclick="StudentsView.openCsvModal()">📤 Import CSV</button>
-          <button class="btn btn-secondary" onclick="StudentsView.printAllBadges()">🪪 Print All Badges</button>
+          <button class="btn btn-secondary" onclick="StudentsView.openCsvModal()">Import CSV</button>
+          <button class="btn btn-secondary" onclick="StudentsView.printAllBadges()">Print All Badges</button>
         </div>
       </div>
 
@@ -444,7 +584,7 @@
     <section id="tab-staff" class="tab-section hidden space-y-4">
       <div class="flex items-start justify-between gap-3 flex-wrap">
         <div>
-          <h2 class="section-title">👥 Staff Accounts</h2>
+          <h2 class="section-title">Staff Accounts</h2>
           <p class="section-sub">Manage system user accounts and register new custodians. Admin-only.</p>
         </div>
         <button class="btn btn-primary" onclick="StaffView.openRegister()">+ Register New User</button>
@@ -466,12 +606,12 @@
       <!-- Info banner -->
       <div class="card p-4 bg-indigo-50 border border-indigo-200">
         <div class="flex items-start gap-3">
-          <span class="text-xl mt-0.5">💡</span>
+          
           <div class="text-sm text-indigo-800">
             <strong>Role Permissions:</strong>
             <ul class="mt-1 space-y-0.5 text-indigo-700">
-              <li><strong>Admin</strong> — Full access: Checkout, Return, Active Loans, Inventory, Student Directory, Staff Accounts</li>
-              <li><strong>Staff</strong> — Operational only: Checkout Desk, Return Desk, Active Loans</li>
+              <li><strong>Admin</strong> — Full access: Dashboard, Checkout, Return, Active Loans, Inventory, Student Directory, Staff Accounts</li>
+              <li><strong>Staff</strong> — Operational only: Dashboard, Checkout Desk, Return Desk, Active Loans</li>
             </ul>
           </div>
         </div>
@@ -485,12 +625,13 @@
      MOBILE BOTTOM NAV
 ════════════════════════════════════════════ -->
 <nav id="mobile-bottom-nav">
-  <button class="mob-nav-btn active" data-tab="checkout"><span class="icon">📤</span>Checkout</button>
-  <button class="mob-nav-btn" data-tab="return"><span class="icon">📥</span>Return</button>
-  <button class="mob-nav-btn" data-tab="loans"><span class="icon">📋</span>Loans</button>
-  <button class="mob-nav-btn" data-tab="inventory"><span class="icon">🎸</span>Inventory</button>
-  <button class="mob-nav-btn" data-tab="students"><span class="icon">🎓</span>Students</button>
-  <button class="mob-nav-btn" data-tab="staff"><span class="icon">👥</span>Staff</button>
+  <button class="mob-nav-btn active" data-tab="dashboard">Dashboard</button>
+  <button class="mob-nav-btn" data-tab="checkout">Checkout</button>
+  <button class="mob-nav-btn" data-tab="return">Return</button>
+  <button class="mob-nav-btn" data-tab="loans">Loans</button>
+  <button class="mob-nav-btn" data-tab="inventory">Inventory</button>
+  <button class="mob-nav-btn" data-tab="students">Students</button>
+  <button class="mob-nav-btn" data-tab="staff">Staff</button>
 </nav>
 
 <!-- ════════════════════════════════════════════
@@ -507,21 +648,34 @@
     </div>
 
     <!-- Camera feed -->
-    <div id="scanner-reader-wrap" style="min-height:260px;position:relative;">
+    <div id="scanner-reader-wrap" class="scanner-idle" style="min-height:260px;position:relative;">
+      <video id="scanner-video" autoplay playsinline muted></video>
+      <canvas id="scanner-overlay-canvas"></canvas>
       <div class="scanner-crosshair"></div>
       <div class="scanner-line"></div>
-      <div id="scanner-reader"></div>
+      <div id="scanner-message"></div>
+      <div id="scanner-reader" class="hidden"></div>
     </div>
 
-    <!-- Manual fallback -->
+    <!-- Camera status & switcher bar -->
+    <div class="px-4 py-2 bg-slate-50 border-b border-slate-200 flex items-center justify-between gap-2 text-xs">
+      <span id="scanner-status" class="text-slate-600 font-medium truncate">Initializing camera...</span>
+      <select id="scanner-camera-select" class="form-select hidden" style="max-width:190px;padding:4px 8px;font-size:0.75rem;"></select>
+    </div>
+
+    <!-- Manual fallback & Image Scan -->
     <div class="p-4 space-y-3">
       <div>
-        <label class="form-label" for="scanner-manual-input">Manual Input / USB Scanner</label>
+        <div class="flex items-center justify-between mb-1">
+          <label class="form-label mb-0" for="scanner-manual-input">Manual Input / USB Scanner</label>
+          <button id="scanner-file-btn" type="button" class="btn btn-secondary btn-sm">Scan QR Image</button>
+          <input id="scanner-file-input" type="file" accept="image/*" class="hidden" />
+        </div>
         <div class="flex gap-2">
           <input id="scanner-manual-input" class="form-input font-mono" type="text" autocomplete="off" />
           <button id="scanner-manual-btn" class="btn btn-primary flex-shrink-0">Submit</button>
         </div>
-        <p class="text-xs text-slate-400 mt-1">Press <kbd class="px-1 py-0.5 bg-slate-100 rounded text-xs font-mono">Enter</kbd> or click Submit to confirm. USB barcode scanners send Enter automatically.</p>
+        <p class="text-xs text-slate-400 mt-1">Hold QR code 15–25 cm from webcam, upload a QR image, or type and press <kbd class="px-1 py-0.5 bg-slate-100 rounded text-xs font-mono">Enter</kbd>.</p>
       </div>
     </div>
   </div>
@@ -535,7 +689,7 @@
 <div id="modal-quick-register" class="modal-backdrop hidden">
   <div class="modal-box">
     <div class="modal-header">
-      <h3 class="font-bold text-slate-900">⚡ Quick-Register Student</h3>
+      <h3 class="font-bold text-slate-900">Quick-Register Student</h3>
       <button class="btn btn-ghost btn-icon text-slate-400" onclick="closeQuickRegister()">✕</button>
     </div>
     <div class="modal-body">
@@ -722,7 +876,7 @@
 <div id="modal-csv" class="modal-backdrop hidden">
   <div class="modal-box">
     <div class="modal-header">
-      <h3 class="font-bold text-slate-900">📤 Import Students via CSV</h3>
+      <h3 class="font-bold text-slate-900">Import Students via CSV</h3>
       <button class="btn btn-ghost btn-icon text-slate-400" onclick="StudentsView.closeCsvModal()">✕</button>
     </div>
     <div class="modal-body">
@@ -730,7 +884,7 @@
         Expected columns: <code class="text-indigo-600 bg-indigo-50 px-1 rounded text-xs">student_number, full_name, department_or_org, contact_number</code>
       </p>
       <div class="drop-zone" id="csv-drop-zone" onclick="document.getElementById('csv-file-input').click()">
-        <div class="text-3xl">📂</div>
+        
         <p class="text-sm font-semibold mt-2">Click or drag & drop a .csv file here</p>
         <p id="csv-filename" class="text-xs text-indigo-600 font-semibold mt-1"></p>
       </div>
@@ -749,16 +903,16 @@
 <div id="modal-print-labels" class="modal-backdrop hidden">
   <div class="modal-box" style="max-width:680px;">
     <div class="modal-header">
-      <h3 class="font-bold text-slate-900">🖨 Print QR Asset Labels</h3>
+      <h3 class="font-bold text-slate-900">Print QR Asset Labels</h3>
       <button class="btn btn-ghost btn-icon text-slate-400" onclick="InventoryView.closePrintModal()">✕</button>
     </div>
     <div class="modal-body">
       <p class="text-sm text-slate-500">Select instruments to include on the printable label sheet (A4, 3 columns).</p>
       <div class="flex items-center gap-2">
-        <button class="btn btn-secondary btn-icon" onclick="InventoryView.selectAllLabels()" title="Select All">☑</button>
-        <button class="btn btn-secondary btn-icon" onclick="InventoryView.deselectAllLabels()" title="Deselect All">☐</button>
+        <button class="btn btn-secondary btn-sm" onclick="InventoryView.selectAllLabels()" title="Select All">All</button>
+        <button class="btn btn-secondary btn-sm" onclick="InventoryView.deselectAllLabels()" title="Deselect All">None</button>
         <span id="label-count" class="text-sm text-slate-500 ml-1">0 selected</span>
-        <button id="do-print-btn" class="btn btn-primary ml-auto" onclick="InventoryView.printLabels()" disabled>🖨 Print</button>
+        <button id="do-print-btn" class="btn btn-primary ml-auto" onclick="InventoryView.printLabels()" disabled>Print</button>
       </div>
       <div id="print-label-grid" class="label-grid max-h-96 overflow-y-auto bg-slate-50 rounded-xl p-3 border border-slate-200">
         <div class="col-span-full text-center py-8 text-slate-400">Loading...</div>
@@ -772,7 +926,7 @@
   <div class="modal-box" style="max-width: 440px;">
     <div class="modal-header">
       <div>
-        <h3 class="font-bold text-slate-900 text-sm">🪪 Student Borrower Pass</h3>
+        <h3 class="font-bold text-slate-900 text-sm">Student Borrower Pass</h3>
         <p class="text-xs text-slate-500">Official music room instrument borrowing badge</p>
       </div>
       <button class="btn btn-ghost btn-icon text-slate-400" onclick="StudentsView.closeBadgeModal()">✕</button>
@@ -782,7 +936,8 @@
     </div>
     <div class="modal-footer">
       <button class="btn btn-secondary" onclick="StudentsView.closeBadgeModal()">Close</button>
-      <button id="print-single-badge-btn" class="btn btn-primary" onclick="StudentsView.printCurrentBadge()">🖨 Print Badge</button>
+      <button id="download-single-badge-qr-btn" class="btn btn-secondary" onclick="StudentsView.downloadCurrentBadgeQR()">Download QR</button>
+      <button id="print-single-badge-btn" class="btn btn-primary" onclick="StudentsView.printCurrentBadge()">Print Badge</button>
     </div>
   </div>
 </div>
@@ -796,7 +951,7 @@
 <div id="modal-register-user" class="modal-backdrop hidden">
   <div class="modal-box" style="max-width:460px;">
     <div class="modal-header">
-      <h3 class="font-bold text-slate-900">👥 Register New User</h3>
+      <h3 class="font-bold text-slate-900">Register New User</h3>
       <button class="btn btn-ghost btn-icon text-slate-400" onclick="StaffView.closeRegister()">✕</button>
     </div>
     <div class="modal-body space-y-3">
@@ -819,8 +974,8 @@
       <div>
         <label class="form-label" for="reg-role">Role *</label>
         <select id="reg-role" class="form-select">
-          <option value="staff">👤 Staff / Custodian</option>
-          <option value="admin">🔑 Administrator</option>
+          <option value="staff">Staff / Custodian</option>
+          <option value="admin">Administrator</option>
         </select>
         <p class="text-xs text-slate-400 mt-1">Staff can only access Checkout, Return, and Active Loans.</p>
       </div>
@@ -837,7 +992,7 @@
   <div class="modal-box" style="max-width:460px;">
     <div class="modal-header">
       <h3 class="font-bold text-slate-900 flex items-center gap-2">
-        <span>✏️</span> Edit User Account
+        Edit User Account
       </h3>
       <button class="btn btn-ghost btn-icon text-slate-400" onclick="StaffView.closeEdit()">✕</button>
     </div>
@@ -861,8 +1016,8 @@
         <div>
           <label class="form-label" for="edit-user-role">Role *</label>
           <select id="edit-user-role" class="form-select">
-            <option value="staff">👤 Staff / Custodian</option>
-            <option value="admin">🛡️ Administrator</option>
+            <option value="staff">Staff / Custodian</option>
+            <option value="admin">Administrator</option>
           </select>
         </div>
       </div>
@@ -885,7 +1040,7 @@
   <div class="modal-box" style="max-width:480px;">
     <div class="modal-header">
       <div class="flex items-center gap-2">
-        <span class="text-xl">⚙️</span>
+        
         <div>
           <h3 class="font-bold text-slate-900 leading-none">Account Settings</h3>
           <p class="text-xs text-slate-400 mt-0.5">Manage your profile details and security credentials</p>

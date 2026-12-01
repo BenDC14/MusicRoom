@@ -6,7 +6,7 @@
 
 // ── Global State ───────────────────────────────────────────
 const App = {
-  activeTab: 'checkout',
+  activeTab: 'dashboard',
 
   init() {
     // Route guard: if no session, send to the dedicated login page
@@ -19,32 +19,49 @@ const App = {
   },
 
   async postLoginInit() {
-    await State.loadAll();
-    ScannerModule.setupManualInput();
+    try {
+      await State.loadAll();
+    } catch (err) {
+      console.warn('Initial State.loadAll warning:', err);
+    }
+
+    try {
+      if (typeof ScannerModule !== "undefined" && ScannerModule.setupManualInput) {
+        ScannerModule.setupManualInput();
+      }
+    } catch (err) {
+      console.warn('ScannerModule.setupManualInput warning:', err);
+    }
+
     this.setupNav();
     this.applyRBAC();
     this.renderTopbarProfile();
     this.renderStats();
-    await this.showTab('checkout');
+
+    await this.showTab('dashboard');
     CheckoutView.init();
     ReturnView.init();
 
     // Close scanner modal on backdrop click
-    document.getElementById('scanner-modal').addEventListener('click', (e) => {
-      if (e.target === document.getElementById('scanner-modal')) ScannerModule.close();
+    document.getElementById('scanner-modal')?.addEventListener('click', (e) => {
+      if (e.target === document.getElementById('scanner-modal') && typeof ScannerModule !== "undefined") {
+        ScannerModule.close();
+      }
     });
-    document.getElementById('scanner-close-btn').addEventListener('click', () => ScannerModule.close());
+    document.getElementById('scanner-close-btn')?.addEventListener('click', () => {
+      if (typeof ScannerModule !== "undefined") ScannerModule.close();
+    });
 
     // Mobile hamburger
     document.getElementById('hamburger-btn')?.addEventListener('click', toggleSidebar);
-    document.getElementById('sidebar-overlay').addEventListener('click', closeSidebar);
+    document.getElementById('sidebar-overlay')?.addEventListener('click', closeSidebar);
 
     // Signal to inline scripts that app is fully ready
     document.dispatchEvent(new CustomEvent('appready'));
   },
 
   setupNav() {
-    const allTabs = ['checkout','return','loans','inventory','students','staff'];
+    const allTabs = ['dashboard','checkout','return','loans','inventory','students','staff'];
     // Sidebar nav
     document.querySelectorAll('.nav-item[data-tab]').forEach(btn => {
       btn.addEventListener('click', async () => { await this.showTab(btn.dataset.tab); closeSidebar(); });
@@ -75,6 +92,12 @@ const App = {
     // Management section heading in sidebar
     const mgmtHeader = document.getElementById('sidebar-mgmt-header');
     if (mgmtHeader) mgmtHeader.style.display = isAdmin ? '' : 'none';
+
+    // Dashboard quick action buttons for admin
+    const dashAddInv = document.getElementById('dash-btn-add-inv');
+    if (dashAddInv) dashAddInv.style.display = isAdmin ? '' : 'none';
+    const dashRegStu = document.getElementById('dash-btn-reg-stu');
+    if (dashRegStu) dashRegStu.style.display = isAdmin ? '' : 'none';
   },
 
   renderTopbarProfile() {
@@ -93,13 +116,13 @@ const App = {
           <div class="hidden sm:block">
             <div class="text-xs font-semibold text-slate-800 leading-none flex items-center gap-1">
               <span>${user.full_name}</span>
-              <span class="text-[10px] text-slate-400 group-hover:text-indigo-600 transition-colors">✏️</span>
+              
             </div>
             <div class="text-[11px] text-slate-400 leading-none mt-1">@${user.username}</div>
           </div>
         </button>
-        <span class="${pillCls}">${isAdmin ? '🛡️ Admin' : '👤 Staff'}</span>
-        <button id="logout-btn" class="btn btn-ghost btn-icon text-slate-400 hover:text-red-500 ml-0.5" title="Logout">🚪</button>
+        <span class="${pillCls}">${isAdmin ? 'Administrator' : 'Staff'}</span>
+        <button id="logout-btn" class="btn btn-ghost text-xs text-slate-600 hover:text-red-600 font-semibold px-2 py-1 rounded border border-slate-200 hover:border-red-300 ml-1.5" title="Logout">Logout</button>
       </div>`;
     document.getElementById('logout-btn')?.addEventListener('click', () => {
       if (typeof AuthModule !== 'undefined' && typeof AuthModule.logout === 'function') {
@@ -144,7 +167,7 @@ const App = {
       badgeEl.className = isAdmin
         ? 'px-2.5 py-1 text-xs font-semibold rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200'
         : 'px-2.5 py-1 text-xs font-semibold rounded-full bg-slate-100 text-slate-700 border border-slate-200';
-      badgeEl.textContent = isAdmin ? '🛡️ Administrator' : '👤 Staff / Custodian';
+      badgeEl.textContent = isAdmin ? 'Administrator' : 'Staff / Custodian';
     }
 
     modal.classList.remove('hidden');
@@ -244,7 +267,7 @@ const App = {
     const adminOnlyTabs = ['inventory', 'students', 'staff'];
     // Redirect staff attempting to access admin-only tabs
     if (!isAdmin && adminOnlyTabs.includes(tab)) {
-      tab = 'checkout';
+      tab = 'dashboard';
       toast('Access restricted to administrators.', 'warning');
     }
 
@@ -263,6 +286,7 @@ const App = {
       sec.classList.toggle('hidden', sec.id !== `tab-${tab}`));
 
     // Load tab
+    if (tab === 'dashboard') await DashboardView.load();
     if (tab === 'loans')     await LoansView.load();
     if (tab === 'inventory') await InventoryView.load();
     if (tab === 'students')  await StudentsView.load();
@@ -270,7 +294,15 @@ const App = {
     this.renderStats();
 
     // Update topbar title
-    const tabNames = { checkout:'Checkout Desk', return:'Return Desk', loans:'Active Loans', inventory:'Inventory', students:'Student Directory', staff:'Staff Accounts' };
+    const tabNames = {
+      dashboard: 'MusicRoom Dashboard',
+      checkout: 'Checkout Desk',
+      return: 'Return Desk',
+      loans: 'Active Loans',
+      inventory: 'Inventory',
+      students: 'Student Directory',
+      staff: 'Staff Accounts'
+    };
     const titleEl = document.getElementById('topbar-title');
     if (titleEl) titleEl.textContent = tabNames[tab] || 'MusicRoom';
   },
@@ -311,10 +343,9 @@ function closeSidebar() {
 
 // ── Toast ──────────────────────────────────────────────────
 function toast(msg, type = 'info', duration = 3500) {
-  const icons = { success: '✅', error: '❌', warning: '⚠️', info: 'ℹ️' };
   const el = document.createElement('div');
   el.className = `toast toast-${type}`;
-  el.innerHTML = `<span>${icons[type]||'ℹ️'}</span><span>${msg}</span>`;
+  el.innerHTML = `<span>${msg}</span>`;
   document.getElementById('toast-stack').appendChild(el);
   setTimeout(() => {
     el.style.transition = 'opacity .3s'; el.style.opacity = '0';
@@ -333,8 +364,12 @@ function fmtDate(dt) {
 }
 function isOverdue(dt) { return dt && new Date(dt) < new Date(); }
 function defaultDueEnd() {
-  const d = new Date(); d.setHours(23,59,0,0);
-  return d.toISOString().slice(0,16);
+  const d = new Date();
+  const pad = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T23:59`;
+}
+function escJs(s) {
+  return String(s || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
 }
 function initials(name) {
   return (name||'').split(' ').map(w=>w[0]||'').slice(0,2).join('').toUpperCase();
@@ -342,21 +377,237 @@ function initials(name) {
 
 function badge(status) {
   const map = {
-    available: ['badge-available','🟢'],
-    borrowed:  ['badge-borrowed','🔵'],
-    maintenance:['badge-maintenance','🟡'],
-    missing:   ['badge-missing','🔴'],
-    active:    ['badge-active','🔵'],
-    returned:  ['badge-returned','✅'],
-    overdue:   ['badge-overdue','🚨'],
-    good:      ['badge-good','✅'],
-    fair:      ['badge-fair','⚠️'],
-    damaged:   ['badge-damaged','❌'],
-    suspended: ['badge-suspended','🚫'],
+    available: 'badge-available',
+    borrowed:  'badge-borrowed',
+    maintenance:'badge-maintenance',
+    missing:   'badge-missing',
+    active:    'badge-active',
+    returned:  'badge-returned',
+    overdue:   'badge-overdue',
+    good:      'badge-good',
+    fair:      'badge-fair',
+    damaged:   'badge-damaged',
+    suspended: 'badge-suspended',
   };
-  const [cls, icon] = map[status] || ['badge','❓'];
-  return `<span class="badge ${cls}">${icon} ${status}</span>`;
+  const cls = map[status] || 'badge';
+  return `<span class="badge ${cls}">${status}</span>`;
 }
+
+
+/* ═══════════════════════════════════════════════════
+   EXECUTIVE DASHBOARD VIEW
+   ═══════════════════════════════════════════════════ */
+const DashboardView = {
+  async load() {
+    try {
+      await Promise.all([
+        State.loadInstruments(),
+        State.loadStudents(),
+        State.loadLoans(),
+        State.loadHistory()
+      ]);
+    } catch (err) {
+      console.warn('DashboardView.load error:', err);
+    }
+
+    this.renderClock();
+    this.renderKPIs();
+    this.renderOverdueList();
+    this.renderCategories();
+    this.renderRecentActivity();
+  },
+
+  renderClock() {
+    const clockEl = document.getElementById('dash-clock');
+    if (clockEl) {
+      const now = new Date();
+      clockEl.textContent = now.toLocaleDateString() + ' ' + now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    }
+  },
+
+  renderKPIs() {
+    const stats = State.getStats();
+    const activeLoans = State.loans || [];
+    const overdueLoans = activeLoans.filter(l => isOverdue(l.due_date));
+    const students = State.students || [];
+
+    const setTxt = (id, val) => {
+      const el = document.getElementById(id);
+      if (el) el.textContent = val;
+    };
+
+    setTxt('dash-stat-total', stats.total);
+    setTxt('dash-stat-available', stats.available);
+    setTxt('dash-stat-borrowed', stats.borrowed);
+    setTxt('dash-stat-overdue', overdueLoans.length);
+    setTxt('dash-stat-students', students.length);
+  },
+
+  renderOverdueList() {
+    const area = document.getElementById('dash-overdue-list');
+    if (!area) return;
+    const activeLoans = State.loans || [];
+    const overdueLoans = activeLoans.filter(l => isOverdue(l.due_date));
+
+    const overdueItems = [];
+    for (const loan of overdueLoans) {
+      const student = State.students.find(s => s.id === loan.student_id);
+      const studentName = loan.student_name || student?.full_name || 'Student';
+      const studentNumber = loan.student_number || student?.student_number || '—';
+      const days = Math.max(1, Math.floor((Date.now() - new Date(loan.due_date)) / 86400000));
+      const unreturned = (loan.items || []).filter(it => !it.returned_at);
+      for (const item of unreturned) {
+        overdueItems.push({
+          studentName,
+          studentNumber,
+          days,
+          due_date: loan.due_date,
+          instrument_name: item.instrument_name || 'Instrument',
+          asset_tag: item.asset_tag || '',
+        });
+      }
+    }
+
+    if (!overdueItems.length) {
+      area.innerHTML = `
+        <div class="p-5 text-center bg-emerald-50/50 border border-emerald-200/70 rounded-xl text-slate-600">
+          <div class="text-sm font-bold text-emerald-800">All borrowings are on schedule</div>
+          <p class="text-xs text-emerald-600/90 mt-0.5">There are zero overdue instruments across the department.</p>
+        </div>`;
+      return;
+    }
+
+    area.innerHTML = overdueItems.map(item => `
+      <div class="p-3 bg-red-50/70 border border-red-200 rounded-xl flex items-center justify-between gap-3">
+        <div class="min-w-0 flex-1">
+          <div class="flex items-center gap-2">
+            <span class="font-bold text-slate-900 text-sm truncate">${item.studentName}</span>
+            <span class="text-xs font-mono text-slate-500">(${item.studentNumber})</span>
+            <span class="px-2 py-0.5 rounded text-[10px] font-bold uppercase bg-red-100 text-red-800">
+              ${item.days}d Overdue
+            </span>
+          </div>
+          <div class="text-xs text-slate-600 mt-1 flex items-center gap-3 flex-wrap">
+            <span>Item: <strong class="text-slate-900">${item.instrument_name}</strong></span>
+            <span class="font-mono text-indigo-600 font-semibold">${item.asset_tag}</span>
+            <span class="text-slate-400">Due: ${fmtDateTime(item.due_date)}</span>
+          </div>
+        </div>
+        <button class="btn btn-secondary btn-sm flex-shrink-0" onclick="App.showTab('return').then(() => { const inp = document.getElementById('ret-manual-input'); if (inp) inp.value = '${escJs(item.asset_tag)}'; ReturnView.lookupReturn('${escJs(item.asset_tag)}'); })">
+          Check-In
+        </button>
+      </div>`).join('');
+  },
+
+  renderCategories() {
+    const catArea = document.getElementById('dash-categories');
+    const condArea = document.getElementById('dash-conditions');
+    const instruments = State.instruments || [];
+
+    if (catArea) {
+      const cats = {};
+      instruments.forEach(i => {
+        const c = i.category || 'General';
+        cats[c] = (cats[c] || 0) + 1;
+      });
+      const sorted = Object.entries(cats).sort((a,b) => b[1] - a[1]);
+      catArea.innerHTML = sorted.map(([cat, count]) => `
+        <div class="flex items-center justify-between text-xs py-1.5 border-b border-slate-100 last:border-none">
+          <span class="text-slate-700 font-medium">${cat}</span>
+          <span class="font-bold text-slate-900 px-2 py-0.5 rounded bg-slate-100">${count}</span>
+        </div>`).join('') || '<div class="text-xs text-slate-400">No instruments cataloged</div>';
+    }
+
+    if (condArea) {
+      const conds = { good: 0, fair: 0, repair: 0 };
+      instruments.forEach(i => {
+        const c = (i.condition || 'good').toLowerCase();
+        const s = (i.status || '').toLowerCase();
+        if (s === 'maintenance' || c === 'damaged') conds.repair++;
+        else if (c === 'fair') conds.fair++;
+        else conds.good++;
+      });
+      condArea.innerHTML = `
+        <div class="grid grid-cols-3 gap-2 text-center text-xs">
+          <div class="p-2 rounded bg-emerald-50 border border-emerald-200">
+            <div class="font-bold text-emerald-800 text-sm">${conds.good}</div>
+            <div class="text-[11px] text-emerald-600">Good</div>
+          </div>
+          <div class="p-2 rounded bg-amber-50 border border-amber-200">
+            <div class="font-bold text-amber-800 text-sm">${conds.fair}</div>
+            <div class="text-[11px] text-amber-600">Fair</div>
+          </div>
+          <div class="p-2 rounded bg-red-50 border border-red-200">
+            <div class="font-bold text-red-800 text-sm">${conds.repair}</div>
+            <div class="text-[11px] text-red-600">Repair / Maint</div>
+          </div>
+        </div>`;
+    }
+  },
+
+  renderRecentActivity() {
+    const tbody = document.getElementById('dash-recent-tbody');
+    if (!tbody) return;
+
+    const rows = [];
+    for (const l of (State.loans || [])) {
+      const student = State.students.find(s => s.id === l.student_id);
+      const studentName = l.student_name || student?.full_name || '—';
+      const studentNumber = l.student_number || student?.student_number || '—';
+      const loanOverdue = isOverdue(l.due_date);
+      for (const item of (l.items || [])) {
+        const isItemReturned = Boolean(item.returned_at);
+        const activityDate = item.returned_at || l.borrowed_at;
+        rows.push({
+          studentName,
+          studentNumber,
+          instrumentName: item.instrument_name || '—',
+          assetTag: item.asset_tag || '—',
+          activityDate,
+          status: isItemReturned ? 'returned' : (loanOverdue ? 'overdue' : 'borrowed'),
+        });
+      }
+    }
+    for (const l of (State.loanHistory || [])) {
+      const student = State.students.find(s => s.id === l.student_id);
+      const studentName = l.student_name || student?.full_name || '—';
+      const studentNumber = l.student_number || student?.student_number || '—';
+      for (const item of (l.items || [])) {
+        rows.push({
+          studentName,
+          studentNumber,
+          instrumentName: item.instrument_name || '—',
+          assetTag: item.asset_tag || '—',
+          activityDate: item.returned_at || l.returned_at || l.borrowed_at,
+          status: 'returned',
+        });
+      }
+    }
+
+    const recent = rows.sort((a, b) => new Date(b.activityDate || 0).getTime() - new Date(a.activityDate || 0).getTime()).slice(0, 6);
+
+    if (!recent.length) {
+      tbody.innerHTML = '<tr><td colspan="6" class="text-center py-6 text-slate-400 text-xs">No recent transaction logs found</td></tr>';
+      return;
+    }
+
+    tbody.innerHTML = recent.map(r => {
+      const statusBadge = r.status === 'returned'
+        ? '<span class="badge badge-returned">Returned</span>'
+        : (r.status === 'overdue' ? '<span class="badge badge-overdue">Overdue</span>' : '<span class="badge badge-borrowed">Borrowed</span>');
+
+      return `
+        <tr>
+          <td class="whitespace-nowrap font-medium text-slate-900">${r.studentName}</td>
+          <td class="font-mono text-xs text-slate-500">${r.studentNumber}</td>
+          <td><span class="font-semibold text-slate-800">${r.instrumentName}</span></td>
+          <td><span class="font-mono text-xs text-indigo-600 font-semibold">${r.assetTag}</span></td>
+          <td class="text-xs text-slate-500 whitespace-nowrap">${fmtDate(r.activityDate)}</td>
+          <td class="whitespace-nowrap">${statusBadge}</td>
+        </tr>`;
+    }).join('');
+  }
+};
 
 /* ═══════════════════════════════════════════════════
    CHECKOUT VIEW
@@ -388,6 +639,8 @@ const CheckoutView = {
   },
 
   async lookupStudent(num) {
+    if (!num || !num.trim()) { toast('Enter a student number.', 'warning'); return; }
+    num = num.trim();
     let student = null;
     let overdueLoans = [];
 
@@ -413,7 +666,7 @@ const CheckoutView = {
       this.currentStudent = null;
       document.getElementById('co-student-area').innerHTML = `
         <div class="flex items-center gap-3 p-3 bg-red-50 border border-red-200 rounded-xl text-red-700">
-          <span class="text-2xl">🚫</span>
+          <span class="px-2 py-0.5 rounded text-xs font-bold uppercase bg-red-100 text-red-800">Suspended</span>
           <div>
             <div class="font-bold">${student.full_name}</div>
             <div class="text-sm">SUSPENDED — Cannot borrow instruments.</div>
@@ -432,7 +685,7 @@ const CheckoutView = {
         </div>
         <div class="flex-1 min-w-0">
           <div class="font-bold text-slate-900 truncate">${student.full_name}
-            ${overdueLoans.length ? `<span class="badge badge-overdue ml-2">🚨 ${overdueLoans.length} overdue</span>` : ''}
+            ${overdueLoans.length ? `<span class="badge badge-overdue ml-2">${overdueLoans.length} overdue</span>` : ''}
           </div>
           <div class="text-sm text-slate-500 font-mono">${student.student_number}</div>
           <div class="text-xs text-indigo-600 font-semibold">${student.department_or_org || '—'}</div>
@@ -441,7 +694,7 @@ const CheckoutView = {
       </div>`;
 
     if (overdueLoans.length) {
-      toast(`⚠️ ${student.full_name} has ${overdueLoans.length} overdue loan(s).`, 'warning', 5000);
+      toast(`${student.full_name} has ${overdueLoans.length} overdue loan(s).`, 'warning', 5000);
     } else {
       toast(`Student verified: ${student.full_name}`, 'success');
     }
@@ -457,7 +710,12 @@ const CheckoutView = {
 
   clearStudent() {
     this.currentStudent = null;
-    document.getElementById('co-student-area').innerHTML = '';
+    document.getElementById('co-student-area').innerHTML = `
+      <div class="text-center py-6 border-2 border-dashed border-slate-200 rounded-xl text-slate-400">
+        <div class="text-xs font-semibold text-slate-400 mb-1">[ No Student Selected ]</div>
+        <p class="text-sm">No student scanned yet.</p>
+        <p class="text-xs">Click "Scan QR" or type below.</p>
+      </div>`;
   },
 
   addToCartManual() {
@@ -496,7 +754,7 @@ const CheckoutView = {
     if (!this.cart.length) {
       area.innerHTML = `
         <div class="text-center py-6 border-2 border-dashed border-slate-200 rounded-xl text-slate-400">
-          <div class="text-3xl mb-1">🎸</div>
+          <div class="text-xs font-semibold text-slate-400 mb-1">[ Cart Empty ]</div>
           <p class="text-sm">No instruments added yet.</p>
           <p class="text-xs">Scan an asset tag or type one above.</p>
         </div>`;
@@ -544,7 +802,7 @@ const CheckoutView = {
         instrument_ids: this.cart.map(i => i.id),
       });
       const itemCount = loan && loan.items ? loan.items.length : this.cart.length;
-      toast(`✅ Checkout complete! Loan #${loan ? loan.id : ''} — ${itemCount} item(s)`, 'success', 5000);
+      toast(`Checkout complete! Loan #${loan ? loan.id : ''} — ${itemCount} item(s)`, 'success', 5000);
       this.clear();
       App.renderStats();
     } catch (err) {
@@ -558,7 +816,7 @@ const CheckoutView = {
   clear() {
     this.currentStudent = null;
     this.cart = [];
-    document.getElementById('co-student-area').innerHTML = '';
+    this.clearStudent();
     document.getElementById('co-purpose').value = '';
     document.getElementById('co-due-date').value = defaultDueEnd();
     this.renderCart();
@@ -627,7 +885,7 @@ const ReturnView = {
     if (!loanData) {
       document.getElementById('ret-info-area').innerHTML = `
         <div class="flex items-center gap-3 p-4 bg-emerald-50 border border-emerald-200 rounded-xl">
-          <span class="text-2xl">✅</span>
+          <span class="px-2 py-0.5 rounded text-xs font-bold uppercase bg-emerald-100 text-emerald-800">Available</span>
           <div>
             <div class="font-bold text-emerald-800">${inst.name}</div>
             <div class="font-mono text-sm text-emerald-600">${inst.asset_tag}</div>
@@ -656,7 +914,7 @@ const ReturnView = {
       <div class="space-y-3">
         ${overdue ? `
           <div class="flex items-center gap-2 px-3 py-2 bg-red-50 border border-red-200 rounded-lg text-red-700 text-sm font-semibold">
-            🚨 OVERDUE by ${daysOverdue} day(s) &nbsp;·&nbsp; Due: ${fmtDateTime(loan.due_date)}
+            OVERDUE by ${daysOverdue} day(s) &nbsp;·&nbsp; Due: ${fmtDateTime(loan.due_date)}
           </div>` : ''}
         <div class="grid grid-cols-2 gap-3">
           <div class="p-3 bg-slate-50 rounded-lg border border-slate-200">
@@ -709,7 +967,7 @@ const ReturnView = {
         remarks: document.getElementById('ret-remarks').value.trim(),
       });
       const statusMsg = this.selectedCondition === 'good' ? 'available' : this.selectedCondition === 'damaged' ? 'sent for maintenance' : 'marked missing';
-      toast(`✅ Return recorded — ${this.activeReturn.inst.asset_tag} ${statusMsg}.`, 'success', 5000);
+      toast(`Return recorded — ${this.activeReturn.inst.asset_tag} ${statusMsg}.`, 'success', 5000);
       this.reset();
       App.renderStats();
     } catch (err) {
@@ -725,7 +983,7 @@ const ReturnView = {
     this.selectedCondition = null;
     document.getElementById('ret-info-area').innerHTML = `
       <div class="text-center py-8 text-slate-400">
-        <div class="text-4xl mb-2">📥</div>
+        <div class="text-xs font-semibold text-slate-400 mb-2">[ No Return Pending ]</div>
         <p class="text-sm">Scan or type an instrument asset tag to begin a return.</p>
       </div>`;
     document.getElementById('ret-condition-area').classList.add('hidden');
@@ -776,8 +1034,8 @@ const LoansView = {
           <td class="text-sm">${fmtDate(loan.borrowed_at)}</td>
           <td class="text-sm ${overdue ? 'text-red-600 font-bold' : ''}">${fmtDateTime(loan.due_date)}</td>
           <td>${badge(overdue ? 'overdue' : 'active')}</td>
-          <td>
-            <button class="btn btn-ghost btn-icon text-sm" onclick="LoansView.viewDetail(${loan.id})" title="View items">🔍</button>
+          <td class="whitespace-nowrap">
+            <button class="btn btn-secondary btn-sm" onclick="LoansView.viewDetail(${loan.id})" title="View items">View</button>
           </td>
         </tr>`;
     }).join('');
@@ -800,7 +1058,7 @@ const LoansView = {
         <div class="p-3 bg-slate-50 rounded-lg">
           <div class="text-xs text-slate-500 uppercase font-semibold tracking-wide mb-1">Loan Info</div>
           <div class="text-sm">Borrowed: ${fmtDate(loan.borrowed_at)}</div>
-          <div class="text-sm ${overdue ? 'text-red-600 font-bold' : ''}">Due: ${fmtDateTime(loan.due_date)}${overdue ? ' 🚨' : ''}</div>
+          <div class="text-sm ${overdue ? 'text-red-600 font-bold' : ''}">Due: ${fmtDateTime(loan.due_date)}${overdue ? ' (Overdue)' : ''}</div>
           ${loan.borrow_purpose ? `<div class="text-xs text-slate-500 mt-1">Purpose: ${loan.borrow_purpose}</div>` : ''}
         </div>
       </div>
@@ -815,8 +1073,8 @@ const LoansView = {
                 <td>${item.instrument_name}</td>
                 <td>${item.category}</td>
                 <td>${item.returned_at
-                  ? `<span class="badge badge-returned">✅ Returned</span>`
-                  : '<span class="badge badge-borrowed">🔵 Out</span>'}</td>
+                  ? `<span class="badge badge-returned">Returned</span>`
+                  : '<span class="badge badge-borrowed">Out</span>'}</td>
               </tr>`).join('')}
           </tbody>
         </table>
@@ -909,10 +1167,10 @@ const InventoryView = {
         <td>${badge(i.condition)}</td>
         <td>${badge(i.status)}</td>
         <td class="text-xs text-slate-400 max-w-[120px] truncate">${i.notes || '—'}</td>
-        <td>
-          <div class="flex gap-1">
-            <button class="btn btn-ghost btn-icon" onclick="InventoryView.openEdit(${i.id})" title="Edit">✏️</button>
-            <button class="btn btn-danger btn-icon" onclick="InventoryView.deleteInstrument(${i.id},'${i.asset_tag}','${i.status}')" title="Delete">🗑</button>
+        <td class="whitespace-nowrap">
+          <div class="flex items-center gap-1.5">
+            <button class="btn btn-secondary btn-sm" onclick="InventoryView.openEdit(${i.id})" title="Edit instrument details">Edit</button>
+            <button class="btn btn-danger btn-sm" onclick="InventoryView.deleteInstrument(${i.id},'${escJs(i.asset_tag)}','${escJs(i.status)}')" title="Delete instrument">Delete</button>
           </div>
         </td>
       </tr>`).join('');
@@ -948,6 +1206,7 @@ const InventoryView = {
       this.renderTable();
       this.loadCategories();
       App.renderStats();
+      if (App.activeTab === 'dashboard') DashboardView.load();
     } catch (err) {
       toast(err.message, 'error');
     } finally {
@@ -1012,10 +1271,10 @@ const InventoryView = {
     const grid = document.getElementById('print-label-grid');
     grid.innerHTML = `<div class="col-span-full flex items-center justify-center gap-2 py-8 text-slate-400"><div class="spinner"></div><span>Generating QR codes...</span></div>`;
 
-    // Pre-generate and cache QR codes using generateQRDataURL
+    // Pre-generate and cache framed QR codes
     const promises = State.instruments.map(async (inst) => {
       if (!this.allQRs[inst.asset_tag]) {
-        this.allQRs[inst.asset_tag] = await generateQRDataURL(inst.asset_tag);
+        this.allQRs[inst.asset_tag] = await generateQRDataURL(inst.asset_tag, { variant: 'instrument' });
       }
     });
     await Promise.all(promises);
@@ -1121,7 +1380,7 @@ const InventoryView = {
     // Ensure all selected tags have QR codes generated
     for (const tag of tags) {
       if (!this.allQRs[tag]) {
-        this.allQRs[tag] = await generateQRDataURL(tag);
+        this.allQRs[tag] = await generateQRDataURL(tag, { variant: 'instrument' });
       }
     }
 
@@ -1173,18 +1432,11 @@ const StudentsView = {
         <td class="font-mono text-xs">${s.contact_number || '—'}</td>
         <td>${badge(s.status)}</td>
         <td class="text-xs text-slate-400">${fmtDate(s.created_at)}</td>
-        <td>
-          <div class="flex gap-1.5 items-center">
-            <button class="btn btn-secondary text-xs px-2.5 py-1 gap-1" 
-              onclick="StudentsView.openBadgeModal(${s.id})"
-              title="View & Print QR Borrower Pass">
-              <span>🪪</span> Badge
-            </button>
-            <button class="btn btn-ghost btn-icon text-sm" 
-              onclick="StudentsView.toggleStatus(${s.id})"
-              title="${s.status === 'active' ? 'Suspend' : 'Activate'}">${s.status === 'active' ? '🚫' : '✅'}</button>
-            <button class="btn btn-danger btn-icon text-sm"
-              onclick="StudentsView.deleteStudent(${s.id},'${s.full_name}')" title="Delete">🗑</button>
+        <td class="whitespace-nowrap">
+          <div class="flex items-center gap-1.5">
+            <button class="btn btn-secondary btn-sm" onclick="StudentsView.openBadgeModal(${s.id})" title="View & Print QR Borrower Pass">Badge</button>
+            <button class="btn ${s.status === 'active' ? 'btn-secondary' : 'btn-success'} btn-sm" onclick="StudentsView.toggleStatus(${s.id})" title="${s.status === 'active' ? 'Suspend student borrowing' : 'Activate student'}">${s.status === 'active' ? 'Suspend' : 'Activate'}</button>
+            <button class="btn btn-danger btn-sm" onclick="StudentsView.deleteStudent(${s.id},'${escJs(s.full_name)}')" title="Delete student profile">Delete</button>
           </div>
         </td>
       </tr>`).join('');
@@ -1202,7 +1454,7 @@ const StudentsView = {
     previewEl.innerHTML = `<div class="text-center py-8 text-slate-400"><div class="spinner mx-auto mb-2"></div><span class="text-xs">Generating QR Badge...</span></div>`;
     document.getElementById('modal-student-badge').classList.remove('hidden');
 
-    const qrUrl = await generateQRDataURL(s.student_number);
+    const qrUrl = await generateQRDataURL(s.student_number, { variant: 'student' });
     this.allStudentQRs[s.student_number] = qrUrl;
 
     previewEl.innerHTML = `
@@ -1236,7 +1488,7 @@ const StudentsView = {
   async printCurrentBadge() {
     if (!this.currentBadgeStudent) return;
     const s = this.currentBadgeStudent;
-    const qrUrl = this.allStudentQRs[s.student_number] || await generateQRDataURL(s.student_number);
+    const qrUrl = this.allStudentQRs[s.student_number] || await generateQRDataURL(s.student_number, { variant: 'student' });
 
     const sheet = document.getElementById('badge-print-sheet');
     sheet.innerHTML = `
@@ -1279,7 +1531,7 @@ const StudentsView = {
 
     const cardsHtml = await Promise.all(students.map(async (s) => {
       if (!this.allStudentQRs[s.student_number]) {
-        this.allStudentQRs[s.student_number] = await generateQRDataURL(s.student_number);
+        this.allStudentQRs[s.student_number] = await generateQRDataURL(s.student_number, { variant: 'student' });
       }
       const qrUrl = this.allStudentQRs[s.student_number];
       return `
@@ -1315,6 +1567,20 @@ const StudentsView = {
     }, 200);
   },
 
+  async downloadCurrentBadgeQR() {
+    if (!this.currentBadgeStudent) return;
+    const s = this.currentBadgeStudent;
+    const qrUrl = this.allStudentQRs[s.student_number] || await generateQRDataURL(s.student_number, { variant: 'student' });
+    if (!qrUrl) { toast('QR code not ready yet.', 'warning'); return; }
+    const a = document.createElement('a');
+    a.href = qrUrl;
+    a.download = `QR-${s.student_number}.png`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    toast(`Downloaded QR-${s.student_number}.png`, 'success');
+  },
+
   openAdd() {
     ['stu-new-number','stu-new-name','stu-new-org','stu-new-contact'].forEach(id => document.getElementById(id).value='');
     document.getElementById('modal-add-student').classList.remove('hidden');
@@ -1339,6 +1605,7 @@ const StudentsView = {
       toast(`${s.full_name} added.`, 'success');
       this.closeAdd();
       this.renderTable();
+      if (App.activeTab === 'dashboard') DashboardView.load();
     } catch (err) {
       toast(err.message, 'error');
     } finally {
@@ -1417,7 +1684,7 @@ const StudentsView = {
         document.getElementById('csv-result-area').innerHTML = `
           <div class="p-3 rounded-lg bg-slate-50 border border-slate-200 text-sm mt-3">
             <div class="font-bold text-emerald-700 flex items-center gap-1.5">
-              <span>✅</span> Import Summary
+              Import Summary
             </div>
             <div class="mt-1 text-slate-700">
               <span class="text-emerald-600 font-semibold">${inserted} imported</span> &nbsp;·&nbsp;
@@ -1501,8 +1768,8 @@ const StaffView = {
     }
 
     const roleBadge = (role) => role === 'admin'
-      ? `<span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200">🔑 Admin</span>`
-      : `<span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-slate-100 text-slate-700 border border-slate-200">👤 Staff</span>`;
+      ? `<span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200">Admin</span>`
+      : `<span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-slate-100 text-slate-700 border border-slate-200">Staff</span>`;
 
         tbody.innerHTML = users.map(u => {
       const isSelf    = currentUser && currentUser.id === u.id;
@@ -1515,10 +1782,12 @@ const StaffView = {
           <td>${roleBadge(u.role)}</td>
           <td class="font-mono text-xs text-slate-400">••••••••</td>
           <td class="whitespace-nowrap">
-            <button class="btn btn-secondary btn-icon text-xs mr-1" onclick="StaffView.openEdit(${u.id})" title="Edit user account">✏️</button>
-            ${canDelete
-              ? `<button class="btn btn-danger btn-icon text-xs" onclick="StaffView.deleteUser(${u.id}, '${u.full_name}')" title="Delete account">🗑️</button>`
-              : `<span class="text-xs text-slate-300 italic ml-1">${isSelf ? '(you)' : 'Protected'}</span>`}
+            <div class="flex items-center gap-1.5">
+              <button class="btn btn-secondary btn-sm" onclick="StaffView.openEdit(${u.id})" title="Edit user account">Edit</button>
+              ${canDelete
+                ? `<button class="btn btn-danger btn-sm" onclick="StaffView.deleteUser(${u.id}, '${escJs(u.full_name)}')" title="Delete account">Delete</button>`
+                : `<span class="text-xs text-slate-400 italic px-1">${isSelf ? '(you)' : 'Protected'}</span>`}
+            </div>
           </td>
         </tr>`;
     }).join('');

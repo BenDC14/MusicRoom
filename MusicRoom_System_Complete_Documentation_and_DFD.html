@@ -529,13 +529,13 @@
 
     <div class="grid-2">
       <div class="card">
-        <h4>🖥️ Client Presentation Layer</h4>
+        <h4>️ Client Presentation Layer</h4>
         <p><strong>Technologies:</strong> Vanilla HTML5, CSS3 Custom Properties (Dark Glassmorphism Design System), Modular ES6+ JavaScript.</p>
         <p><strong>QR Engine:</strong> <code>html5-qrcode (v2.3.8)</code> for hardware camera stream decoding; <code>qrcode.js</code> for canvas/SVG barcode rendering.</p>
         <p><strong>State Handling:</strong> Event-driven asynchronous module pattern (<code>App</code>, <code>CheckoutModule</code>, <code>ReturnModule</code>, <code>InventoryModule</code>, <code>StudentsModule</code>, <code>LoansModule</code>).</p>
       </div>
       <div class="card">
-        <h4>⚙️ Server &amp; Database Layer</h4>
+        <h4>️ Server &amp; Database Layer</h4>
         <p><strong>Runtime:</strong> Node.js (v18.x+) with Express.js (v4.x) web framework bound to <code>0.0.0.0:3000</code> for LAN-wide availability.</p>
         <p><strong>Session Engine:</strong> <code>express-session</code> with secure HTTP-only cookies and rolling 8-hour session lifetime.</p>
         <p><strong>Database:</strong> SQLite3 powered by <code>better-sqlite3</code> running in synchronous Write-Ahead Logging (WAL) journaling mode.</p>
@@ -1919,7 +1919,7 @@ function isAdmin(req, res, next) {
       Both administrators and laboratory custodians can manage their own personal identity and access keys:
     </p>
     <ul>
-      <li><strong>Interactive Navigation Trigger:</strong> Clicking the user identity badge or the settings gear icon (<code>⚙️</code>) in the persistent topbar navigation opens the <strong>Account Settings Modal</strong> (<code>#modal-user-profile</code>).</li>
+      <li><strong>Interactive Navigation Trigger:</strong> Clicking the user identity badge or the settings gear icon (<code>️</code>) in the persistent topbar navigation opens the <strong>Account Settings Modal</strong> (<code>#modal-user-profile</code>).</li>
       <li><strong>Verification Pipeline:</strong> Users can update their Full Name, change their Username, and rotate their Password. Security protocols demand entry of the operator's <code>Current Password</code> before any database mutation commits.</li>
       <li><strong>Reactive Client Hydration:</strong> Upon successful submission, <code>State.updateProfile()</code> refreshes the active session in <code>localStorage</code> and invokes <code>App.renderTopbarProfile()</code>, instantly updating topbar avatars and names across the SPA interface with zero disruption to active inventory workflows.</li>
     </ul>

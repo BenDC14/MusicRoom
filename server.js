@@ -45,7 +45,7 @@ app.use('/api/scans', scansRoutes);
 
 // ── Static File Serving ───────────────────────────────────────
 // Serves index.html, login.html, js/*, css/*, etc. from root directory
-app.use(express.static(path.join(__dirname)));
+app.use(express.static(path.join(__dirname), { index: false }));
 
 // ── Health Check & API Status ─────────────────────────────────
 app.get('/api/health', (req, res) => {
@@ -104,7 +104,7 @@ app.get('/api/health', (req, res) => {
 
 // ── Fallback Route (SPA support) ──────────────────────────────
 app.get('/', (req, res) => {
-  res.sendFile(path.join(__dirname, 'index.html'));
+  res.redirect('/login.html');
 });
 
 // ── Global Error Handler ──────────────────────────────────────
@@ -116,7 +116,7 @@ app.use((err, req, res, next) => {
 // ── Server Startup ────────────────────────────────────────────
 const server = app.listen(PORT, HOST, () => {
   console.log('=======================================================');
-  console.log('       🎵 MusicRoom Inventory & Borrowing Server       ');
+  console.log('       MusicRoom Inventory & Borrowing Server       ');
   console.log('=======================================================');
   console.log(` Status: Running`);
   console.log(` Local:   http://localhost:${PORT}`);

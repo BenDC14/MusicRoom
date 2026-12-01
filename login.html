@@ -137,24 +137,6 @@
     .btn-signin:hover { opacity: .92; box-shadow: 0 6px 20px rgba(99,102,241,.45); }
     .btn-signin:active { transform: scale(.98); }
 
-    .btn-demo {
-      flex: 1;
-      padding: .6rem .75rem;
-      border-radius: .625rem;
-      font-size: .75rem;
-      font-weight: 700;
-      cursor: pointer;
-      transition: background .15s, transform .1s;
-      border: 1px solid;
-      text-align: center;
-      font-family: inherit;
-    }
-    .btn-demo:active { transform: scale(.97); }
-    .btn-demo-admin { background: #eef2ff; color: #4338ca; border-color: #c7d2fe; }
-    .btn-demo-admin:hover { background: #e0e7ff; }
-    .btn-demo-staff { background: #f8fafc; color: #475569; border-color: #e2e8f0; }
-    .btn-demo-staff:hover { background: #f1f5f9; }
-
     .error-banner {
       display: none;
       align-items: center;
@@ -169,24 +151,6 @@
       margin-bottom: .25rem;
     }
     .error-banner.visible { display: flex; }
-
-    .divider {
-      display: flex;
-      align-items: center;
-      gap: .75rem;
-      color: #94a3b8;
-      font-size: .7rem;
-      font-weight: 600;
-      letter-spacing: .05em;
-      text-transform: uppercase;
-      margin: .25rem 0;
-    }
-    .divider::before, .divider::after {
-      content: '';
-      flex: 1;
-      height: 1px;
-      background: #e2e8f0;
-    }
 
     @keyframes shake {
       0%,100% { transform: translateX(0); }
@@ -217,7 +181,7 @@
 
   <!-- Gradient Header -->
   <div class="login-header">
-    <div class="logo-icon">🎵</div>
+    <div class="logo-icon font-bold text-lg">MR</div>
     <h1 class="text-white font-extrabold text-xl tracking-tight leading-snug">MusicRoom Terminal</h1>
     <p class="text-indigo-200 text-xs mt-1 font-medium">Custodian &amp; Administrator Access</p>
   </div>
@@ -227,7 +191,7 @@
 
     <!-- Error Banner -->
     <div id="login-error" class="error-banner">
-      <span>❌</span>
+      
       <span id="login-error-msg">Invalid username or password.</span>
     </div>
 
@@ -251,19 +215,6 @@
       Sign In <span>&#8594;</span>
     </button>
 
-    <!-- Demo Buttons -->
-    <div class="space-y-2 pt-1">
-      <div class="divider">Demo Quick-Login</div>
-      <div style="display:flex;gap:.5rem;">
-        <button id="demo-admin-btn" class="btn-demo btn-demo-admin" onclick="demoLogin('admin','admin123')">
-          🔑 Demo Admin
-        </button>
-        <button id="demo-staff-btn" class="btn-demo btn-demo-staff" onclick="demoLogin('staff','staff123')">
-          👤 Demo Staff
-        </button>
-      </div>
-    </div>
-
   </div>
 
   <div class="footer-note">MusicRoom v1.0 &nbsp;·&nbsp; Secured Access</div>
@@ -272,37 +223,13 @@
 <script>
   'use strict';
 
-  /* ── Storage keys — must match mockData.js ────────────── */
-  const USERS_KEY   = 'mr_users';
+  /* ── Storage key — must match mockData.js ─────────────── */
   const SESSION_KEY = 'mr_current_user';
 
-  /* ── Seed users (fallback when localStorage has no mr_users) */
-  const DEFAULT_USERS = [
-    { id: 1, username: 'admin', password: 'admin123', full_name: 'System Administrator', role: 'admin' },
-    { id: 2, username: 'staff', password: 'staff123', full_name: 'Lab Custodian',        role: 'staff' },
-  ];
-
-  /* ── Immediate session guard ───────────────────────────── */
-  (function sessionGuard() {
-    try {
-      if (localStorage.getItem(SESSION_KEY)) {
-        // Already logged in — go straight to the dashboard
-        window.location.replace('index.html');
-      }
-    } catch (_) {
-      // localStorage unavailable (private-browsing strictest mode) — allow form to show
-    }
-  })();
-
-  /* ── Load persisted user accounts ─────────────────────── */
-  function getUsers() {
-    try {
-      const raw = localStorage.getItem(USERS_KEY);
-      return raw ? JSON.parse(raw) : DEFAULT_USERS;
-    } catch (_) {
-      return DEFAULT_USERS;
-    }
-  }
+  /* ── Reset session on login page load so the login card always stays visible ── */
+  try {
+    localStorage.removeItem(SESSION_KEY);
+  } catch (_) {}
 
   /* ── Error helpers ─────────────────────────────────────── */
   function showError(msg) {
@@ -367,13 +294,6 @@
       signinBtn.innerHTML = 'Sign In <span>&#8594;</span>';
       showError('Network error connecting to backend server.');
     }
-  }
-
-  function demoLogin(username, password) {
-    document.getElementById('login-username').value = username;
-    document.getElementById('login-password').value = password;
-    hideError();
-    setTimeout(attemptLogin, 180);
   }
 
   /* ── Keyboard — Enter key ──────────────────────────────── */

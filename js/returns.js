@@ -89,7 +89,7 @@ const ReturnModule = (() => {
       <div class="return-info-card">
         ${overdue ? `
           <div class="overdue-banner">
-            🚨 OVERDUE by ${daysOverdue} day(s) — Due: ${fmtDate(loan.due_date)}
+            OVERDUE by ${daysOverdue} day(s) — Due: ${fmtDate(loan.due_date)}
           </div>
         ` : ''}
         <div style="display:flex;gap:1rem;align-items:flex-start;">
@@ -134,7 +134,7 @@ const ReturnModule = (() => {
   function renderNoLoan(instrument) {
     document.getElementById('return-info-area').innerHTML = `
       <div class="return-info-card">
-        <div style="color:var(--accent-emerald);font-weight:600;">✅ Already Available</div>
+        <div style="color:var(--accent-emerald);font-weight:600;">Already Available</div>
         <div style="font-weight:700;">${instrument?.name || 'Unknown'}</div>
         <div class="font-mono text-cyan">${instrument?.asset_tag || ''}</div>
         <div style="font-size:0.8rem;color:var(--text-muted);">This instrument is not currently on loan.</div>
@@ -162,7 +162,7 @@ const ReturnModule = (() => {
     }
 
     const btn = document.getElementById('confirm-return-btn');
-    btn.disabled = true; btn.textContent = '⏳ Processing...';
+    btn.disabled = true; btn.textContent = 'Processing...';
 
     try {
       await apiFetch('/api/loans/return', {
@@ -175,13 +175,13 @@ const ReturnModule = (() => {
         }),
       });
 
-      toast(`✅ Return recorded — ${activeReturn.asset_tag} is now ${selectedCondition === 'good' ? 'available' : selectedCondition}.`, 'success', 5000);
+      toast(`Return recorded — ${activeReturn.asset_tag} is now ${selectedCondition === 'good' ? 'available' : selectedCondition}.`, 'success', 5000);
       reset();
       App.loadStats();
     } catch (err) {
       toast('Return failed: ' + err.message, 'error');
     } finally {
-      btn.disabled = false; btn.textContent = '📥 Confirm Return';
+      btn.disabled = false; btn.textContent = 'Confirm Return';
     }
   }
 
