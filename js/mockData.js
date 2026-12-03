@@ -101,6 +101,13 @@ async function generateQRDataURL(text, options = {}) {
     : (s.qr_color_instrument || '#4f46e5');
   const frameColor = options.frameColor || fallbackColor;
 
+  let payloadToEncode = options.signedPayload || '';
+  if (!payloadToEncode && typeof State !== 'undefined' && typeof State.signQr === 'function') {
+    const qrType = (variant === 'student' || variant === 'borrower') ? 'borrower' : 'instrument';
+    payloadToEncode = await State.signQr(qrType, text);
+  }
+  if (!payloadToEncode) return '';
+
   const qrOpts = {
     width: 240,
     margin: 3,
@@ -115,9 +122,9 @@ async function generateQRDataURL(text, options = {}) {
     };
     try {
       if (typeof QRCode !== 'undefined' && typeof QRCode.toDataURL === 'function') {
-        QRCode.toDataURL(text, qrOpts, (err, url) => {
+        QRCode.toDataURL(payloadToEncode, qrOpts, (err, url) => {
           if (!err && url) finish(url);
-          else QRCode.toDataURL(text, qrOpts).then(finish).catch(() => resolve(''));
+          else QRCode.toDataURL(payloadToEncode, qrOpts).then(finish).catch(() => resolve(''));
         });
       } else {
         resolve('');
@@ -644,6 +651,73 @@ const State = {
     }
     if (current && current.role === 'admin') await this.loadUsers();
     return result.user;
+  },
+
+  // ── Cryptographic QR Signing & Verification ──────────────
+  async signQr(type, id) {
+    try {
+      const res = await apiFetch('/api/scans/sign', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ type, id }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.payload) return data.payload;
+      return '';
+    } catch (_) {
+      return '';
+    }
+  },
+
+  async signQrBatch(items) {
+    try {
+      const res = await apiFetch('/api/scans/sign', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ items }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.payloads) return data.payloads;
+      return {};
+    } catch (_) {
+      return {};
+    }
+  },
+
+  async verifyScannedQr(payload, expectedType = null, context = 'general') {
+    try {
+      const res = await apiFetch('/api/scans/verify', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          payload,
+          expected_type: expectedType,
+          action_context: context,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.valid) {
+        return { valid: true, type: data.type, id: data.id };
+      }
+      return {
+        valid: false,
+        code: data.code || 'INVALID_QR',
+        error: data.error || 'Invalid QR code: Not recognized by ChoraleVault.',
+      };
+    } catch (_) {
+      return {
+        valid: false,
+        code: 'VERIFY_NETWORK_ERROR',
+        error: 'Unable to verify QR code against backend server.',
+      };
+    }
+  },
+
+  async rotateQrKey() {
+    const res = await apiFetch('/api/settings/rotate-qr-key', { method: 'POST' });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || 'Failed to rotate QR signing key.');
+    return data;
   },
 
   // ── Downloads (Authorized via Bearer query param) ─────────

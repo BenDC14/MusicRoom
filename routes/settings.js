@@ -138,6 +138,21 @@ router.put('/', requireAdmin, (req, res) => {
   }
 });
 
+// ── POST /api/settings/rotate-qr-key (Admin Only — Invalidate old QR passes) ─
+router.post('/rotate-qr-key', requireAdmin, (req, res) => {
+  try {
+    db.rotateQrSigningSecret();
+    db.logActivity(req.user, 'rotate_qr_key', 'system', 'qr_signing_secret', 'Rotated HMAC-SHA256 QR signing key');
+    return res.json({
+      success: true,
+      message: 'QR signing key rotated. Previously printed QR codes are now invalid — please reprint badges and labels.',
+    });
+  } catch (err) {
+    console.error('Rotate QR key error:', err);
+    return res.status(500).json({ error: 'Failed to rotate QR signing key.' });
+  }
+});
+
 // ── GET /api/settings/backup (Admin Only — Atomic SQLite Backup) ──
 router.get('/backup', requireAdmin, async (req, res) => {
   const stamp = new Date().toISOString().slice(0, 10);

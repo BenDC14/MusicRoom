@@ -132,7 +132,7 @@ window.ScannerModule = {
     }
   },
 
-  drawDetectionBox(location, srcWidth, srcHeight) {
+  drawDetectionBox(location, srcWidth, srcHeight, isError = false) {
     if (!location) return;
     const video = document.getElementById('scanner-video');
     const overlay = document.getElementById('scanner-overlay-canvas');
@@ -170,8 +170,8 @@ window.ScannerModule = {
     for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
     ctx.closePath();
     ctx.lineWidth = 4;
-    ctx.strokeStyle = '#22c55e';
-    ctx.fillStyle = 'rgba(34, 197, 94, 0.16)';
+    ctx.strokeStyle = isError ? '#ef4444' : '#22c55e';
+    ctx.fillStyle = isError ? 'rgba(239, 68, 68, 0.2)' : 'rgba(34, 197, 94, 0.16)';
     ctx.fill();
     ctx.stroke();
   },
@@ -192,6 +192,25 @@ window.ScannerModule = {
       osc.start();
       osc.stop(ctx.currentTime + 0.12);
       setTimeout(() => { try { ctx.close(); } catch (_) {} }, 250);
+    } catch (_) {}
+  },
+
+  playErrorBeep() {
+    try {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtx) return;
+      const ctx = new AudioCtx();
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(240, ctx.currentTime);
+      gain.gain.setValueAtTime(0.09, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.2);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start();
+      osc.stop(ctx.currentTime + 0.2);
+      setTimeout(() => { try { ctx.close(); } catch (_) {} }, 300);
     } catch (_) {}
   },
 
@@ -329,26 +348,58 @@ window.ScannerModule = {
     const mode = this.activeMode || 'unknown';
     const scanType = mode === 'student' ? 'student_badge' : 'instrument_tag';
     const context = (typeof App !== 'undefined' && App.activeTab) ? App.activeTab : 'scanner';
+    const isManual = Boolean(detectionMeta && detectionMeta.isManual);
+
+    // Manual custodian fallback bypasses optical signature verification
+    if (isManual) {
+      if (window.ScanLogger) ScanLogger.logScan(clean, scanType, context);
+      await this.close();
+      if (typeof cb === 'function') cb(clean);
+      return;
+    }
+
+    // All optical scans (live camera & Scan QR Image) must pass HMAC-SHA256 verification
+    let verifiedId = clean;
+    if (typeof State !== 'undefined' && typeof State.verifyScannedQr === 'function') {
+      const ver = await State.verifyScannedQr(clean, mode, context);
+      if (!ver.valid) {
+        if (detectionMeta && detectionMeta.location) {
+          this.drawDetectionBox(detectionMeta.location, detectionMeta.width, detectionMeta.height, true);
+        }
+        this.playErrorBeep();
+        this.setStatus(ver.error, true);
+        if (typeof toast === 'function') toast(ver.error, 'error', 4500);
+
+        if (detectionMeta && detectionMeta.fromCamera) {
+          await new Promise(r => setTimeout(r, 1350));
+          const modal = document.getElementById('scanner-modal');
+          if (!this.isScanning || !modal || modal.style.display === 'none') return;
+          this.clearOverlay();
+          this._handled = false;
+          this.scheduleNextTick();
+          return;
+        }
+
+        const safeMsg = String(ver.error || 'Unauthorized QR code.').replace(/[<>&]/g, '');
+        this.setIdleUI(true, `<div class="p-8 text-center text-red-400 text-xs font-semibold leading-relaxed">${safeMsg}</div>`);
+        this._handled = false;
+        return;
+      }
+      verifiedId = ver.id;
+    }
 
     if (detectionMeta && detectionMeta.location) {
-      this.drawDetectionBox(detectionMeta.location, detectionMeta.width, detectionMeta.height);
+      this.drawDetectionBox(detectionMeta.location, detectionMeta.width, detectionMeta.height, false);
     }
     if (detectionMeta && detectionMeta.fromCamera) {
       this.playBeep();
-      this.setStatus(`Detected: ${clean}`);
-    }
-
-    if (window.ScanLogger) {
-      ScanLogger.logScan(clean, scanType, context);
-    }
-
-    if (detectionMeta && detectionMeta.fromCamera) {
+      this.setStatus(`Verified: ${verifiedId}`);
       await new Promise(r => setTimeout(r, 220));
     }
 
     await this.close();
     if (typeof cb === 'function') {
-      cb(clean);
+      cb(verifiedId);
     }
   },
 
@@ -360,7 +411,7 @@ window.ScannerModule = {
       if (typeof toast === 'function') toast('Please enter a barcode or ID.', 'warning');
       return;
     }
-    this.handleDecoded(val);
+    this.handleDecoded(val, { isManual: true });
   },
 
   formatCameraError(err) {
@@ -579,7 +630,7 @@ window.ScannerModule = {
         img.src = url;
       });
       if (decoded) {
-        await this.handleDecoded(decoded);
+        await this.handleDecoded(decoded, { fromFile: true });
         return;
       }
     } catch (_) {}
@@ -591,7 +642,7 @@ window.ScannerModule = {
         const result = await qr.scanFile(file, false);
         try { qr.clear(); } catch (_) {}
         if (result) {
-          await this.handleDecoded(result);
+          await this.handleDecoded(result, { fromFile: true });
           return;
         }
       } catch (_) {}

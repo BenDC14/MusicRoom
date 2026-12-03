@@ -1763,8 +1763,11 @@ const InventoryView = {
     const grid = document.getElementById('print-label-grid');
     grid.innerHTML = '<div class="col-span-full flex items-center justify-center gap-2 py-8 text-slate-400"><div class="spinner"></div><span>Generating QR labels...</span></div>';
 
+    const batchItems = State.instruments.map(inst => ({ type: 'instrument', id: inst.asset_tag }));
+    const signedMap = await State.signQrBatch(batchItems);
     await Promise.all(State.instruments.map(async (inst) => {
-      this.allQRs[inst.asset_tag] = await generateQRDataURL(inst.asset_tag, { variant: 'instrument' });
+      const signed = signedMap[inst.asset_tag] || '';
+      this.allQRs[inst.asset_tag] = await generateQRDataURL(inst.asset_tag, { variant: 'instrument', signedPayload: signed });
     }));
 
     const s = State.settings || {};
@@ -2067,8 +2070,10 @@ const StudentsView = {
     if (!borrowers.length) { toast('No active borrowers to print.', 'warning'); return; }
 
     toast(`Generating ${borrowers.length} QR pass(es)...`, 'info');
+    const signedMap = await State.signQrBatch(borrowers.map(s => ({ type: 'borrower', id: s.student_number })));
     const cardsHtml = await Promise.all(borrowers.map(async (s) => {
-      const qrUrl = await generateQRDataURL(s.student_number, { variant: 'borrower' });
+      const signed = signedMap[s.student_number] || '';
+      const qrUrl = await generateQRDataURL(s.student_number, { variant: 'borrower', signedPayload: signed });
       this.allStudentQRs[s.student_number] = qrUrl;
       return this.buildBadgeCardHtml(s, qrUrl);
     }));
@@ -2661,6 +2666,24 @@ const SettingsView = {
       toast(err.message, 'error');
     } finally {
       btn.disabled = false; btn.textContent = 'Save All Settings';
+    }
+  },
+
+  async rotateQrKey() {
+    const ok = await App.confirmDialog(
+      'Rotate QR Signing Key',
+      'All previously printed Borrower Badges and Instrument QR Labels will immediately stop scanning until reprinted. Continue?',
+      'Rotate Key',
+      true
+    );
+    if (!ok) return;
+    try {
+      const res = await State.rotateQrKey();
+      InventoryView.allQRs = {};
+      StudentsView.allStudentQRs = {};
+      toast(res.message || 'QR signing key rotated.', 'warning', 5000);
+    } catch (err) {
+      toast(err.message, 'error');
     }
   },
 };
