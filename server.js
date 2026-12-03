@@ -1,54 +1,76 @@
 const express = require('express');
 const path = require('path');
 const db = require('./database/db');
+const { requireAuth } = require('./middleware/auth');
 
 // Route modules
 const authRoutes = require('./routes/auth');
+const settingsRoutes = require('./routes/settings');
 const studentsRoutes = require('./routes/students');
 const instrumentsRoutes = require('./routes/instruments');
 const loansRoutes = require('./routes/loans');
 const scansRoutes = require('./routes/scans');
+const reportsRoutes = require('./routes/reports');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
 const HOST = process.env.HOST || '0.0.0.0';
 
 // ── Core Middlewares ──────────────────────────────────────────
-// Support JSON, form-encoded, and raw CSV text payloads
 app.use(express.text({ type: ['text/csv', 'text/plain'], limit: '10mb' }));
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 
-// Request logger for debugging network connections
+// Request logger
 app.use((req, res, next) => {
   const timestamp = new Date().toISOString();
-  console.log(`[${timestamp}] ${req.method} ${req.url} - ${req.ip}`);
+  console.log(`[${timestamp}] ${req.method} ${req.url.split('?')[0]} - ${req.ip}`);
   next();
 });
 
 // ── API Routes ────────────────────────────────────────────────
-// Authentication & User Management (/api/login, /api/auth/login, /api/users)
 app.use('/api', authRoutes);
 app.use('/api/auth', authRoutes);
-
-// Students & CSV Import (/api/students, /api/students/:student_number, /api/students/import-csv)
+app.use('/api/settings', settingsRoutes);
 app.use('/api/students', studentsRoutes);
-
-// Instrument Inventory (/api/instruments, /api/instruments/:asset_tag)
+app.use('/api/borrowers', studentsRoutes);
 app.use('/api/instruments', instrumentsRoutes);
-
-// Loans & Transactions (/api/loans/checkout, /api/loans/return, /api/loans/active, /api/loans/history)
 app.use('/api/loans', loansRoutes);
-
-// QR Optical Scan Audit Logs (/api/scans)
 app.use('/api/scans', scansRoutes);
+app.use('/api/reports', reportsRoutes);
 
-// ── Static File Serving ───────────────────────────────────────
-// Serves index.html, login.html, js/*, css/*, etc. from root directory
-app.use(express.static(path.join(__dirname), { index: false }));
+// ── Restricted Static Asset Serving (Never expose database/, routes/, server.js) ──
+app.use('/css', express.static(path.join(__dirname, 'css')));
+app.use('/js', express.static(path.join(__dirname, 'js')));
+
+app.get('/', (req, res) => {
+  res.redirect('/login.html');
+});
+
+app.get('/login.html', (req, res) => {
+  res.sendFile(path.join(__dirname, 'login.html'));
+});
+
+app.get('/index.html', (req, res) => {
+  res.sendFile(path.join(__dirname, 'index.html'));
+});
 
 // ── Health Check & API Status ─────────────────────────────────
 app.get('/api/health', (req, res) => {
+  try {
+    const publicSettings = db.getPublicSettings();
+    res.json({
+      status: 'online',
+      system_name: publicSettings.system_name || 'ChoraleVault',
+      message: `${publicSettings.system_name || 'ChoraleVault'} backend server is operating normally.`,
+      timestamp: new Date().toISOString(),
+    });
+  } catch (err) {
+    res.status(500).json({ status: 'error', message: err.message });
+  }
+});
+
+app.get('/api/health/details', requireAuth, (req, res) => {
   try {
     const userCount = db.prepare('SELECT COUNT(*) AS count FROM users').get().count;
     const instrumentCount = db.prepare('SELECT COUNT(*) AS count FROM instruments').get().count;
@@ -59,52 +81,22 @@ app.get('/api/health', (req, res) => {
 
     res.json({
       status: 'online',
-      message: 'MusicRoom backend server is operating normally.',
       timestamp: new Date().toISOString(),
       database: {
         connected: true,
-        file: 'database/inventory.db',
         records: {
           users: userCount,
-          students: studentCount,
+          borrowers: studentCount,
           instruments: instrumentCount,
           loans: loanCount,
           active_loans: activeLoanCount,
-          scan_logs: scanCount
-        }
+          scan_logs: scanCount,
+        },
       },
-      endpoints: [
-        'POST /api/login',
-        'GET /api/users',
-        'POST /api/users',
-        'PUT /api/users/:id',
-        'PUT /api/users/profile',
-        'DELETE /api/users/:id',
-        'GET /api/students',
-        'GET /api/students/:student_number',
-        'POST /api/students',
-        'POST /api/students/import-csv',
-        'GET /api/instruments',
-        'GET /api/instruments/:asset_tag',
-        'POST /api/instruments',
-        'PUT /api/instruments/:id',
-        'POST /api/loans/checkout',
-        'POST /api/loans/return',
-        'GET /api/loans/active',
-        'GET /api/loans/history'
-      ]
     });
   } catch (err) {
-    res.status(500).json({
-      status: 'error',
-      message: err.message
-    });
+    res.status(500).json({ status: 'error', message: err.message });
   }
-});
-
-// ── Fallback Route (SPA support) ──────────────────────────────
-app.get('/', (req, res) => {
-  res.redirect('/login.html');
 });
 
 // ── Global Error Handler ──────────────────────────────────────
@@ -116,14 +108,13 @@ app.use((err, req, res, next) => {
 // ── Server Startup ────────────────────────────────────────────
 const server = app.listen(PORT, HOST, () => {
   console.log('=======================================================');
-  console.log('       MusicRoom Inventory & Borrowing Server       ');
+  console.log('       ChoraleVault Instrument Borrowing Server        ');
   console.log('=======================================================');
-  console.log(` Status: Running`);
-  console.log(` Local:   http://localhost:${PORT}`);
-  console.log(` Network: http://${HOST}:${PORT}`);
-  console.log(` Database: SQLite (database/inventory.db)`);
-  console.log(' Static files served from project root');
-  console.log(' API routes loaded: /api/auth, /api/students, /api/instruments, /api/loans');
+  console.log(' Status:   Running');
+  console.log(` Local:    http://localhost:${PORT}`);
+  console.log(` Network:  http://${HOST}:${PORT}`);
+  console.log(' Database: SQLite (WAL mode)');
+  console.log(' Security: Auth tokens & static asset lockdown enabled');
   console.log('=======================================================');
 });
 

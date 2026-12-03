@@ -3,199 +3,162 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
-  <title>MusicRoom — Sign In</title>
-  <meta name="description" content="MusicRoom Terminal — Custodian & Administrator access portal." />
-  <script src="https://cdn.tailwindcss.com"></script>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" />
-  <script>
-    tailwind.config = {
-      theme: {
-        extend: { fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] } }
-      }
-    };
-  </script>
+  <title>ChoraleVault — Sign In</title>
+  <meta name="description" content="ChoraleVault — Chorale Instrument Inventory & Borrowing System." />
+  <link rel="stylesheet" href="css/tailwind.offline.css" />
+  <link rel="stylesheet" href="css/style.css" />
   <style>
-    *, *::before, *::after { box-sizing: border-box; }
-    html { font-family: 'Inter', system-ui, sans-serif; }
-    body {
-      background: linear-gradient(135deg, #0f172a 0%, #1e293b 50%, #0f172a 100%);
+    body.login-page {
+      background: radial-gradient(circle at 20% 20%, rgba(99, 102, 241, 0.22), transparent 45%),
+                  radial-gradient(circle at 80% 80%, rgba(124, 58, 237, 0.18), transparent 45%),
+                  linear-gradient(135deg, #0f172a 0%, #1e293b 55%, #0f172a 100%);
       min-height: 100vh;
       display: flex;
       align-items: center;
       justify-content: center;
-      padding: 1rem;
+      padding: 1.25rem;
+      position: relative;
     }
 
-    /* Subtle animated grid background */
-    body::before {
+    body.login-page::before {
       content: '';
       position: fixed;
       inset: 0;
       background-image:
-        linear-gradient(rgba(99,102,241,.06) 1px, transparent 1px),
-        linear-gradient(90deg, rgba(99,102,241,.06) 1px, transparent 1px);
-      background-size: 40px 40px;
+        linear-gradient(rgba(148, 163, 184, 0.06) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(148, 163, 184, 0.06) 1px, transparent 1px);
+      background-size: 38px 38px;
       pointer-events: none;
     }
 
     .login-card {
-      background: #fff;
-      border-radius: 1.25rem;
-      box-shadow: 0 25px 60px rgba(0,0,0,.45), 0 0 0 1px rgba(99,102,241,.12);
+      background: #ffffff;
+      border-radius: 20px;
+      box-shadow: 0 25px 60px rgba(0, 0, 0, 0.45), 0 0 0 1px rgba(255, 255, 255, 0.12);
       width: 100%;
-      max-width: 420px;
+      max-width: 430px;
       overflow: hidden;
       position: relative;
       z-index: 1;
-      animation: cardIn .35s cubic-bezier(.16,1,.3,1) both;
+      animation: cardIn 0.3s cubic-bezier(0.16, 1, 0.3, 1) both;
     }
 
     @keyframes cardIn {
-      from { opacity: 0; transform: translateY(20px) scale(.97); }
-      to   { opacity: 1; transform: translateY(0)    scale(1);   }
+      from { opacity: 0; transform: translateY(18px) scale(0.975); }
+      to   { opacity: 1; transform: translateY(0) scale(1); }
     }
 
     .login-header {
-      background: linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%);
-      padding: 2.25rem 2rem 2.5rem;
+      background: linear-gradient(135deg, #4f46e5 0%, #6d28d9 100%);
+      padding: 2.1rem 2rem 2.4rem;
       text-align: center;
       position: relative;
-      overflow: hidden;
     }
     .login-header::after {
       content: '';
       position: absolute;
       bottom: -1px; left: 0; right: 0;
-      height: 24px;
-      background: #fff;
-      border-radius: 24px 24px 0 0;
+      height: 22px;
+      background: #ffffff;
+      border-radius: 22px 22px 0 0;
     }
 
     .logo-icon {
-      width: 64px; height: 64px;
-      border-radius: 18px;
-      background: rgba(255,255,255,.18);
-      backdrop-filter: blur(8px);
+      width: 60px; height: 60px;
+      border-radius: 16px;
+      background: rgba(255, 255, 255, 0.18);
+      border: 1px solid rgba(255, 255, 255, 0.25);
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      font-size: 1.875rem;
-      margin-bottom: .875rem;
-      box-shadow: 0 4px 20px rgba(0,0,0,.2), 0 0 0 1px rgba(255,255,255,.15);
+      color: #ffffff;
+      font-size: 1.35rem;
+      font-weight: 800;
+      letter-spacing: 0.03em;
+      margin-bottom: 0.85rem;
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.18);
     }
 
-    .login-body { padding: 1.75rem 2rem 1.5rem; }
-
-    .form-label {
-      display: block;
-      font-size: .75rem;
-      font-weight: 600;
-      color: #475569;
-      margin-bottom: .375rem;
-      letter-spacing: .025em;
-    }
-
-    .form-input {
-      display: block;
-      width: 100%;
-      padding: .625rem .875rem;
-      border: 1px solid #e2e8f0;
-      border-radius: .625rem;
-      font-size: .9rem;
-      color: #0f172a;
-      background: #f8fafc;
-      transition: border-color .15s, box-shadow .15s, background .15s;
-      outline: none;
-      font-family: inherit;
-    }
-    .form-input:focus {
-      border-color: #6366f1;
-      background: #fff;
-      box-shadow: 0 0 0 3px rgba(99,102,241,.12);
-    }
-    .form-input::placeholder { color: #94a3b8; }
+    .login-body { padding: 1.5rem 2rem 1.4rem; }
 
     .btn-signin {
       display: flex;
       align-items: center;
       justify-content: center;
-      gap: .5rem;
+      gap: 0.5rem;
       width: 100%;
-      padding: .75rem 1.25rem;
-      background: linear-gradient(135deg, #4f46e5, #7c3aed);
-      color: #fff;
+      padding: 0.78rem 1.25rem;
+      background: linear-gradient(135deg, #4f46e5, #6d28d9);
+      color: #ffffff;
       font-weight: 700;
-      font-size: .9rem;
+      font-size: 0.9rem;
       border: none;
-      border-radius: .625rem;
+      border-radius: 10px;
       cursor: pointer;
-      letter-spacing: .01em;
-      transition: opacity .15s, transform .1s, box-shadow .15s;
-      box-shadow: 0 4px 14px rgba(99,102,241,.4);
-      font-family: inherit;
+      transition: opacity 0.15s, transform 0.1s, box-shadow 0.15s;
+      box-shadow: 0 4px 14px rgba(79, 70, 229, 0.38);
     }
-    .btn-signin:hover { opacity: .92; box-shadow: 0 6px 20px rgba(99,102,241,.45); }
-    .btn-signin:active { transform: scale(.98); }
+    .btn-signin:hover { opacity: 0.94; box-shadow: 0 6px 20px rgba(79, 70, 229, 0.45); }
+    .btn-signin:active { transform: scale(0.99); }
+    .btn-signin.loading { opacity: 0.7; pointer-events: none; }
 
     .error-banner {
       display: none;
       align-items: center;
-      gap: .5rem;
-      padding: .625rem 1rem;
+      gap: 0.5rem;
+      padding: 0.65rem 0.9rem;
       background: #fef2f2;
       border: 1px solid #fecaca;
-      border-radius: .625rem;
+      border-radius: 10px;
       color: #b91c1c;
-      font-size: .8125rem;
+      font-size: 0.8125rem;
       font-weight: 600;
-      margin-bottom: .25rem;
     }
     .error-banner.visible { display: flex; }
 
-    @keyframes shake {
-      0%,100% { transform: translateX(0); }
-      15%      { transform: translateX(-7px); }
-      30%      { transform: translateX(7px); }
-      45%      { transform: translateX(-4px); }
-      60%      { transform: translateX(4px); }
-      75%      { transform: translateX(-2px); }
-      90%      { transform: translateX(2px); }
-    }
-    .shake { animation: shake 0.45s ease; }
-
     .footer-note {
       text-align: center;
-      font-size: .7rem;
-      color: #94a3b8;
-      padding: .875rem 2rem 1.25rem;
+      font-size: 0.72rem;
+      color: #64748b;
+      padding: 0.875rem 2rem 1.25rem;
       border-top: 1px solid #f1f5f9;
+      background: #f8fafc;
     }
 
-    /* Loading state on sign-in button */
-    .btn-signin.loading { opacity: .7; pointer-events: none; }
+    .fp-tab-btn {
+      flex: 1;
+      padding: 7px 10px;
+      font-size: 0.76rem;
+      font-weight: 600;
+      border-radius: 7px;
+      color: #475569;
+      background: transparent;
+      transition: all 0.15s;
+    }
+    .fp-tab-btn.active {
+      background: #ffffff;
+      color: #4f46e5;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08);
+    }
   </style>
 </head>
-<body>
+<body class="login-page antialiased">
 
 <div class="login-card" id="login-card">
-
   <!-- Gradient Header -->
   <div class="login-header">
-    <div class="logo-icon font-bold text-lg">MR</div>
-    <h1 class="text-white font-extrabold text-xl tracking-tight leading-snug">MusicRoom Terminal</h1>
-    <p class="text-indigo-200 text-xs mt-1 font-medium">Custodian &amp; Administrator Access</p>
+    <div id="login-badge" class="logo-icon">CV</div>
+    <h1 id="login-system-name" class="text-white font-extrabold text-xl tracking-tight leading-snug">ChoraleVault</h1>
+    <p id="login-system-subtitle" class="text-indigo-200 text-xs mt-1 font-medium">Chorale Instrument Inventory &amp; Borrowing System</p>
   </div>
 
   <!-- Form Body -->
   <div class="login-body space-y-4">
-
-    <!-- Error Banner -->
     <div id="login-error" class="error-banner">
-      
+      <svg class="w-4 h-4 flex-shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
       <span id="login-error-msg">Invalid username or password.</span>
     </div>
 
-    <!-- Username -->
     <div>
       <label class="form-label" for="login-username">Username</label>
       <input id="login-username" class="form-input" type="text"
@@ -203,35 +166,152 @@
         spellcheck="false" autocapitalize="none" />
     </div>
 
-    <!-- Password -->
     <div>
-      <label class="form-label" for="login-password">Password</label>
-      <input id="login-password" class="form-input" type="password"
-        autocomplete="current-password" placeholder="Enter your password" />
+      <div class="flex items-center justify-between mb-1">
+        <label class="form-label mb-0" for="login-password">Password</label>
+        <button type="button" onclick="openForgotModal()" class="text-xs font-semibold text-indigo-600 hover:text-indigo-700">
+          Forgot password?
+        </button>
+      </div>
+      <div class="input-password-wrap">
+        <input id="login-password" class="form-input" type="password"
+          autocomplete="current-password" placeholder="Enter your password" />
+        <button type="button" class="btn-eye-toggle" onclick="togglePasswordField('login-password', this)"
+          title="Show or hide password" aria-label="Show or hide password">
+          <svg class="w-4 h-4 eye-open" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+          <svg class="w-4 h-4 eye-closed hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/><line x1="1" y1="1" x2="23" y2="23"/></svg>
+        </button>
+      </div>
     </div>
 
-    <!-- Sign In Button -->
-    <button id="signin-btn" class="btn-signin" onclick="attemptLogin()">
-      Sign In <span>&#8594;</span>
+    <button id="signin-btn" type="button" class="btn-signin" onclick="attemptLogin()">
+      <span>Sign In</span>
+      <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
     </button>
-
   </div>
 
-  <div class="footer-note">MusicRoom v1.0 &nbsp;·&nbsp; Secured Access</div>
+  <div id="login-footer-note" class="footer-note">University Chorale &middot; Custodian &amp; Admin Terminal</div>
+</div>
+
+<!-- Forgot Password Modal -->
+<div id="modal-forgot-password" class="modal-backdrop hidden">
+  <div class="modal-box" style="max-width:440px;">
+    <div class="modal-header">
+      <div>
+        <h3 class="font-bold text-slate-900 text-base">Password Recovery</h3>
+        <p class="text-xs text-slate-500 mt-0.5">Request a staff reset or recover an admin account</p>
+      </div>
+      <button type="button" class="btn btn-ghost btn-icon text-slate-400" onclick="closeForgotModal()">
+        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+    </div>
+
+    <div class="modal-body space-y-3">
+      <div class="flex gap-1 p-1 bg-slate-100 rounded-lg">
+        <button type="button" id="fp-tab-staff" class="fp-tab-btn active" onclick="switchForgotTab('staff')">Staff Reset Request</button>
+        <button type="button" id="fp-tab-admin" class="fp-tab-btn" onclick="switchForgotTab('admin')">Admin Recovery PIN</button>
+      </div>
+
+      <div id="fp-alert-err" class="hidden px-3 py-2 bg-red-50 border border-red-200 rounded-lg text-red-700 text-xs font-semibold"></div>
+      <div id="fp-alert-ok" class="hidden px-3 py-2 bg-emerald-50 border border-emerald-200 rounded-lg text-emerald-800 text-xs font-semibold"></div>
+
+      <!-- Staff Reset Request -->
+      <div id="fp-pane-staff" class="space-y-3">
+        <p class="text-xs text-slate-600 leading-relaxed">
+          Submit a reset request here. Your Administrator will see it inside <strong>Staff Accounts</strong> and set a temporary password for you.
+        </p>
+        <div>
+          <label class="form-label" for="fp-req-username">Username *</label>
+          <input id="fp-req-username" class="form-input font-mono" type="text" placeholder="e.g. staff" autocomplete="off" />
+        </div>
+        <div>
+          <label class="form-label" for="fp-req-note">Note for Admin (optional)</label>
+          <input id="fp-req-note" class="form-input" type="text" placeholder="e.g. Need password reset before rehearsal" />
+        </div>
+        <button type="button" id="fp-req-submit" class="btn btn-primary btn-full" onclick="submitResetRequest()">Send Reset Request</button>
+      </div>
+
+      <!-- Admin Recovery PIN -->
+      <div id="fp-pane-admin" class="space-y-3 hidden">
+        <p class="text-xs text-slate-600 leading-relaxed">
+          Administrators can reset their password directly using the system's <strong>Admin Recovery PIN</strong> (configured in System Settings).
+        </p>
+        <div>
+          <label class="form-label" for="fp-adm-username">Admin Username *</label>
+          <input id="fp-adm-username" class="form-input font-mono" type="text" placeholder="e.g. admin" autocomplete="off" />
+        </div>
+        <div>
+          <label class="form-label" for="fp-adm-pin">Recovery PIN *</label>
+          <div class="input-password-wrap">
+            <input id="fp-adm-pin" class="form-input font-mono" type="password" placeholder="Enter recovery PIN" autocomplete="off" />
+            <button type="button" class="btn-eye-toggle" onclick="togglePasswordField('fp-adm-pin', this)" title="Show/Hide PIN">
+              <svg class="w-4 h-4 eye-open" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+              <svg class="w-4 h-4 eye-closed hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/><line x1="1" y1="1" x2="23" y2="23"/></svg>
+            </button>
+          </div>
+        </div>
+        <div>
+          <label class="form-label" for="fp-adm-newpass">New Password (min. 6 characters) *</label>
+          <div class="input-password-wrap">
+            <input id="fp-adm-newpass" class="form-input" type="password" placeholder="Enter new password" autocomplete="new-password" />
+            <button type="button" class="btn-eye-toggle" onclick="togglePasswordField('fp-adm-newpass', this)" title="Show/Hide password">
+              <svg class="w-4 h-4 eye-open" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+              <svg class="w-4 h-4 eye-closed hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94"/><path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19"/><line x1="1" y1="1" x2="23" y2="23"/></svg>
+            </button>
+          </div>
+        </div>
+        <button type="button" id="fp-adm-submit" class="btn btn-primary btn-full" onclick="submitAdminRecovery()">Reset Admin Password</button>
+      </div>
+    </div>
+  </div>
 </div>
 
 <script>
   'use strict';
 
-  /* ── Storage key — must match mockData.js ─────────────── */
-  const SESSION_KEY = 'mr_current_user';
+  const SESSION_USER_KEY = 'mr_current_user';
+  const SESSION_TOKEN_KEY = 'cv_auth_token';
+  const SETTINGS_CACHE_KEY = 'cv_public_settings';
 
-  /* ── Reset session on login page load so the login card always stays visible ── */
+  // Reset prior session cleanly when visiting login page
   try {
-    localStorage.removeItem(SESSION_KEY);
+    localStorage.removeItem(SESSION_USER_KEY);
+    localStorage.removeItem(SESSION_TOKEN_KEY);
   } catch (_) {}
 
-  /* ── Error helpers ─────────────────────────────────────── */
+  function togglePasswordField(inputId, btn) {
+    const inp = document.getElementById(inputId);
+    if (!inp) return;
+    const show = inp.type === 'password';
+    inp.type = show ? 'text' : 'password';
+    if (btn) {
+      btn.querySelector('.eye-open')?.classList.toggle('hidden', show);
+      btn.querySelector('.eye-closed')?.classList.toggle('hidden', !show);
+    }
+  }
+
+  async function loadPublicBranding() {
+    try {
+      const res = await fetch('/api/settings/public');
+      const data = await res.json();
+      if (res.ok && data.settings) {
+        const s = data.settings;
+        try { localStorage.setItem(SETTINGS_CACHE_KEY, JSON.stringify(s)); } catch (_) {}
+        document.title = `${s.system_name || 'ChoraleVault'} — Sign In`;
+        const nameEl = document.getElementById('login-system-name');
+        const subEl = document.getElementById('login-system-subtitle');
+        const badgeEl = document.getElementById('login-badge');
+        const footEl = document.getElementById('login-footer-note');
+        if (nameEl && s.system_name) nameEl.textContent = s.system_name;
+        if (subEl && s.system_subtitle) subEl.textContent = s.system_subtitle;
+        if (badgeEl && s.system_badge) badgeEl.textContent = s.system_badge;
+        if (footEl) {
+          footEl.textContent = `${s.organization_name || 'University Chorale'} · ${s.room_location || 'Music Room'} · Secured Access`;
+        }
+      }
+    } catch (_) {}
+  }
+
   function showError(msg) {
     const errEl = document.getElementById('login-error');
     const msgEl = document.getElementById('login-error-msg');
@@ -246,7 +326,6 @@
     document.getElementById('login-error').classList.remove('visible');
   }
 
-  /* ── Core authenticate & redirect ─────────────────────── */
   async function attemptLogin() {
     const usernameEl = document.getElementById('login-username');
     const passwordEl = document.getElementById('login-password');
@@ -261,9 +340,8 @@
       return;
     }
 
-    // Set loading state
     signinBtn.classList.add('loading');
-    signinBtn.textContent = 'Signing in...';
+    signinBtn.innerHTML = '<span>Signing in...</span>';
 
     try {
       const res = await fetch('/api/login', {
@@ -273,40 +351,143 @@
       });
       const data = await res.json().catch(() => ({}));
 
-      if (!res.ok || !data.user) {
+      if (!res.ok || !data.user || !data.token) {
         signinBtn.classList.remove('loading');
-        signinBtn.innerHTML = 'Sign In <span>&#8594;</span>';
+        signinBtn.innerHTML = '<span>Sign In</span><svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>';
         showError(data.error || 'Invalid username or password.');
         passwordEl.value = '';
         passwordEl.focus();
         return;
       }
 
-      // Persist authenticated user session from backend
       try {
-        localStorage.setItem(SESSION_KEY, JSON.stringify(data.user));
+        localStorage.setItem(SESSION_USER_KEY, JSON.stringify(data.user));
+        localStorage.setItem(SESSION_TOKEN_KEY, data.token);
       } catch (_) {}
 
-      // Navigate to the dashboard
       window.location.replace('index.html');
     } catch (err) {
       signinBtn.classList.remove('loading');
-      signinBtn.innerHTML = 'Sign In <span>&#8594;</span>';
+      signinBtn.innerHTML = '<span>Sign In</span><svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>';
       showError('Network error connecting to backend server.');
     }
   }
 
-  /* ── Keyboard — Enter key ──────────────────────────────── */
+  // ── Forgot Password Modal Logic ──────────────────────────
+  function clearForgotAlerts() {
+    document.getElementById('fp-alert-err').classList.add('hidden');
+    document.getElementById('fp-alert-ok').classList.add('hidden');
+  }
+
+  function openForgotModal() {
+    clearForgotAlerts();
+    const typedUser = (document.getElementById('login-username').value || '').trim();
+    document.getElementById('fp-req-username').value = typedUser;
+    document.getElementById('fp-req-note').value = '';
+    document.getElementById('fp-adm-username').value = typedUser || 'admin';
+    document.getElementById('fp-adm-pin').value = '';
+    document.getElementById('fp-adm-newpass').value = '';
+    switchForgotTab('staff');
+    document.getElementById('modal-forgot-password').classList.remove('hidden');
+  }
+
+  function closeForgotModal() {
+    document.getElementById('modal-forgot-password').classList.add('hidden');
+  }
+
+  function switchForgotTab(tab) {
+    clearForgotAlerts();
+    const isStaff = tab === 'staff';
+    document.getElementById('fp-tab-staff').classList.toggle('active', isStaff);
+    document.getElementById('fp-tab-admin').classList.toggle('active', !isStaff);
+    document.getElementById('fp-pane-staff').classList.toggle('hidden', !isStaff);
+    document.getElementById('fp-pane-admin').classList.toggle('hidden', isStaff);
+  }
+
+  async function submitResetRequest() {
+    clearForgotAlerts();
+    const errEl = document.getElementById('fp-alert-err');
+    const okEl = document.getElementById('fp-alert-ok');
+    const username = document.getElementById('fp-req-username').value.trim();
+    const note = document.getElementById('fp-req-note').value.trim();
+
+    if (!username) {
+      errEl.textContent = 'Please enter your username.';
+      errEl.classList.remove('hidden');
+      return;
+    }
+
+    const btn = document.getElementById('fp-req-submit');
+    btn.disabled = true; btn.textContent = 'Submitting...';
+    try {
+      const res = await fetch('/api/forgot-password', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username, note }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || 'Request failed.');
+      okEl.textContent = data.message || 'Reset request sent to Administrator.';
+      okEl.classList.remove('hidden');
+      document.getElementById('fp-req-note').value = '';
+    } catch (e) {
+      errEl.textContent = e.message;
+      errEl.classList.remove('hidden');
+    } finally {
+      btn.disabled = false; btn.textContent = 'Send Reset Request';
+    }
+  }
+
+  async function submitAdminRecovery() {
+    clearForgotAlerts();
+    const errEl = document.getElementById('fp-alert-err');
+    const okEl = document.getElementById('fp-alert-ok');
+    const username = document.getElementById('fp-adm-username').value.trim();
+    const recovery_pin = document.getElementById('fp-adm-pin').value.trim();
+    const new_password = document.getElementById('fp-adm-newpass').value.trim();
+
+    if (!username || !recovery_pin || !new_password) {
+      errEl.textContent = 'Username, Recovery PIN, and new password are required.';
+      errEl.classList.remove('hidden');
+      return;
+    }
+
+    const btn = document.getElementById('fp-adm-submit');
+    btn.disabled = true; btn.textContent = 'Resetting...';
+    try {
+      const res = await fetch('/api/recover-admin', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username, recovery_pin, new_password }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || 'Recovery failed.');
+      okEl.textContent = data.message || 'Admin password updated. You may sign in now.';
+      okEl.classList.remove('hidden');
+      document.getElementById('login-username').value = username;
+      document.getElementById('fp-adm-pin').value = '';
+      document.getElementById('fp-adm-newpass').value = '';
+    } catch (e) {
+      errEl.textContent = e.message;
+      errEl.classList.remove('hidden');
+    } finally {
+      btn.disabled = false; btn.textContent = 'Reset Admin Password';
+    }
+  }
+
   document.addEventListener('DOMContentLoaded', () => {
+    loadPublicBranding();
     document.getElementById('login-username').addEventListener('keydown', (e) => {
       if (e.key === 'Enter') { e.preventDefault(); document.getElementById('login-password').focus(); }
     });
     document.getElementById('login-password').addEventListener('keydown', (e) => {
       if (e.key === 'Enter') { e.preventDefault(); attemptLogin(); }
     });
+    document.getElementById('modal-forgot-password').addEventListener('click', (e) => {
+      if (e.target === document.getElementById('modal-forgot-password')) closeForgotModal();
+    });
     document.getElementById('login-username').focus();
   });
 </script>
-
 </body>
 </html>

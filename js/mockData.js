@@ -1,20 +1,61 @@
 /* =========================================================
-   mockData.js — Live State & Backend API Client
+   mockData.js — Live State & Authenticated Backend API Client
    ========================================================= */
 
 'use strict';
 
-// ── Storage Keys ───────────────────────────────────────────
 const STORAGE_KEYS = {
   CURRENT_USER: 'mr_current_user',
+  AUTH_TOKEN: 'cv_auth_token',
+  PUBLIC_SETTINGS: 'cv_public_settings',
 };
 
-// ── QR Code generator (Branded Framed QR with Quiet Zone) ──
-const QR_FRAME_COLORS = {
-  instrument: '#4f46e5', // MusicRoom Indigo
-  student:    '#1e293b', // MusicRoom Deep Slate Navy
+const DEFAULT_PUBLIC_SETTINGS = {
+  system_name: 'ChoraleVault',
+  system_subtitle: 'Chorale Instrument Inventory & Borrowing System',
+  system_badge: 'CV',
+  organization_name: 'University Chorale',
+  room_location: 'Music Room',
+  academic_year: 'AY 2025-2026',
+  badge_footer: 'Non-transferable • Present at Checkout Desk to borrow instruments',
+  qr_color_instrument: '#4f46e5',
+  qr_color_borrower: '#1e293b',
+  default_loan_hours: 24,
+  max_loan_days_staff: 1,
+  allow_admin_multiday: true,
+  allow_instructor_multiday: true,
+  block_overdue_borrowers: true,
+  max_items_per_loan: 5,
+  categories: ['Woodwind', 'Brass', 'Strings', 'Percussion', 'Keyboard', 'Other'],
 };
 
+function getAuthToken() {
+  try {
+    return localStorage.getItem(STORAGE_KEYS.AUTH_TOKEN) || '';
+  } catch (_) {
+    return '';
+  }
+}
+
+async function apiFetch(url, options = {}) {
+  const token = getAuthToken();
+  const headers = { ...(options.headers || {}) };
+  if (token && !headers.Authorization) {
+    headers.Authorization = `Bearer ${token}`;
+  }
+  const res = await fetch(url, { ...options, headers });
+  if (res.status === 401 && typeof window !== 'undefined' && !window.location.pathname.endsWith('login.html')) {
+    try {
+      localStorage.removeItem(STORAGE_KEYS.CURRENT_USER);
+      localStorage.removeItem(STORAGE_KEYS.AUTH_TOKEN);
+    } catch (_) {}
+    window.location.replace('login.html');
+    throw new Error('Session expired. Redirecting to sign in...');
+  }
+  return res;
+}
+
+// ── Branded Framed QR Code Generator ────────────────────────
 function frameQRDataURL(rawUrl, frameColor = '#4f46e5', totalSize = 288, padding = 24) {
   return new Promise((resolve) => {
     try {
@@ -29,14 +70,10 @@ function frameQRDataURL(rawUrl, frameColor = '#4f46e5', totalSize = 288, padding
           canvas.width = totalSize;
           canvas.height = totalSize;
           const ctx = canvas.getContext('2d');
-          if (!ctx) {
-            resolve(rawUrl);
-            return;
-          }
-          // Outer solid brand frame
+          if (!ctx) { resolve(rawUrl); return; }
+
           ctx.fillStyle = frameColor;
           ctx.fillRect(0, 0, totalSize, totalSize);
-          // Pure white quiet-zone QR centered inside the frame
           const innerSize = totalSize - padding * 2;
           ctx.fillStyle = '#ffffff';
           ctx.fillRect(padding, padding, innerSize, innerSize);
@@ -44,7 +81,6 @@ function frameQRDataURL(rawUrl, frameColor = '#4f46e5', totalSize = 288, padding
           ctx.drawImage(img, padding, padding, innerSize, innerSize);
           resolve(canvas.toDataURL('image/png'));
         } catch (err) {
-          console.warn('frameQRDataURL canvas error:', err);
           resolve(rawUrl);
         }
       };
@@ -59,12 +95,17 @@ function frameQRDataURL(rawUrl, frameColor = '#4f46e5', totalSize = 288, padding
 async function generateQRDataURL(text, options = {}) {
   if (!text) return '';
   const variant = options.variant || 'instrument';
-  const frameColor = options.frameColor || QR_FRAME_COLORS[variant] || QR_FRAME_COLORS.instrument;
+  const s = (typeof State !== 'undefined' && State.settings) ? State.settings : DEFAULT_PUBLIC_SETTINGS;
+  const fallbackColor = (variant === 'student' || variant === 'borrower')
+    ? (s.qr_color_borrower || '#1e293b')
+    : (s.qr_color_instrument || '#4f46e5');
+  const frameColor = options.frameColor || fallbackColor;
+
   const qrOpts = {
     width: 240,
     margin: 3,
     errorCorrectionLevel: 'M',
-    color: { dark: '#000000', light: '#ffffff' }
+    color: { dark: '#000000', light: '#ffffff' },
   };
 
   return new Promise((resolve) => {
@@ -72,43 +113,35 @@ async function generateQRDataURL(text, options = {}) {
       if (!rawUrl) { resolve(''); return; }
       frameQRDataURL(rawUrl, frameColor, 288, 24).then(resolve);
     };
-
     try {
       if (typeof QRCode !== 'undefined' && typeof QRCode.toDataURL === 'function') {
         QRCode.toDataURL(text, qrOpts, (err, url) => {
-          if (!err && url) {
-            finish(url);
-          } else {
-            QRCode.toDataURL(text, qrOpts)
-              .then(finish)
-              .catch((e) => {
-                console.warn('QRCode generation failed:', e);
-                resolve('');
-              });
-          }
+          if (!err && url) finish(url);
+          else QRCode.toDataURL(text, qrOpts).then(finish).catch(() => resolve(''));
         });
       } else {
-        console.warn('QRCode library is not loaded on window.');
         resolve('');
       }
-    } catch (err) {
-      console.warn('generateQRDataURL error:', err);
+    } catch (_) {
       resolve('');
     }
   });
 }
 
-// ── Application State & Live Backend API Client ────────────
+// ── Live Application State & API Client ─────────────────────
 const State = {
   students: [],
   instruments: [],
   loans: [],
   loanHistory: [],
   users: [],
+  resetRequests: [],
+  scanLogs: [],
+  activityLogs: [],
+  settings: { ...DEFAULT_PUBLIC_SETTINGS },
   stats: { total: 0, available: 0, borrowed: 0, maintenance: 0, missing: 0 },
   isLoaded: false,
 
-  // ── Auth & Session ───────────────────────────────────────
   getCurrentUser() {
     try {
       const raw = localStorage.getItem(STORAGE_KEYS.CURRENT_USER);
@@ -126,39 +159,51 @@ const State = {
         body: JSON.stringify({ username, password }),
       });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok || !data.user) {
+      if (!res.ok || !data.user || !data.token) {
         return { error: data.error || 'Invalid username or password.' };
       }
       try {
         localStorage.setItem(STORAGE_KEYS.CURRENT_USER, JSON.stringify(data.user));
+        localStorage.setItem(STORAGE_KEYS.AUTH_TOKEN, data.token);
       } catch (_) {}
       return { user: data.user };
-    } catch (err) {
+    } catch (_) {
       return { error: 'Network error connecting to backend server.' };
     }
   },
 
-  logout() {
+  async logout() {
+    const token = getAuthToken();
+    if (token) {
+      try {
+        await fetch('/api/logout', {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${token}` },
+        });
+      } catch (_) {}
+    }
     try {
       localStorage.removeItem(STORAGE_KEYS.CURRENT_USER);
+      localStorage.removeItem(STORAGE_KEYS.AUTH_TOKEN);
     } catch (_) {}
   },
 
-  // ── Startup & State Hydration Loaders ─────────────────────
-  async initStorage() {
-    // Backwards compatibility alias
-    return this.loadAll();
-  },
-
   async loadAll() {
+    const user = this.getCurrentUser();
+    const isAdmin = user && user.role === 'admin';
     try {
-      await Promise.all([
+      const tasks = [
+        this.loadSettings(),
         this.loadInstruments(),
         this.loadStudents(),
         this.loadLoans(),
         this.loadHistory(),
-        this.loadUsers(),
-      ]);
+      ];
+      if (isAdmin) {
+        tasks.push(this.loadUsers());
+        tasks.push(this.loadResetRequests());
+      }
+      await Promise.all(tasks);
       this.isLoaded = true;
       return true;
     } catch (err) {
@@ -167,10 +212,41 @@ const State = {
     }
   },
 
+  async loadSettings() {
+    try {
+      const res = await apiFetch('/api/settings');
+      const data = await res.json();
+      if (res.ok && data.settings) {
+        this.settings = { ...DEFAULT_PUBLIC_SETTINGS, ...data.settings };
+        try { localStorage.setItem(STORAGE_KEYS.PUBLIC_SETTINGS, JSON.stringify(this.settings)); } catch (_) {}
+      }
+      return this.settings;
+    } catch (_) {
+      try {
+        const cached = localStorage.getItem(STORAGE_KEYS.PUBLIC_SETTINGS);
+        if (cached) this.settings = { ...DEFAULT_PUBLIC_SETTINGS, ...JSON.parse(cached) };
+      } catch (_) {}
+      return this.settings;
+    }
+  },
+
+  async saveSettings(payload) {
+    const res = await apiFetch('/api/settings', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || 'Failed to save system settings.');
+    this.settings = { ...DEFAULT_PUBLIC_SETTINGS, ...data.settings };
+    try { localStorage.setItem(STORAGE_KEYS.PUBLIC_SETTINGS, JSON.stringify(this.settings)); } catch (_) {}
+    return this.settings;
+  },
+
   async loadInstruments(params = {}) {
     try {
       const query = new URLSearchParams(params).toString();
-      const res = await fetch(`/api/instruments${query ? `?${query}` : ''}`);
+      const res = await apiFetch(`/api/instruments${query ? `?${query}` : ''}`);
       const data = await res.json();
       if (res.ok && data.instruments) {
         this.instruments = data.instruments;
@@ -178,7 +254,7 @@ const State = {
       }
       return this.instruments;
     } catch (err) {
-      console.error('Failed to load instruments from backend:', err);
+      console.error('Failed to load instruments:', err);
       return this.instruments;
     }
   },
@@ -186,61 +262,108 @@ const State = {
   async loadStudents(params = {}) {
     try {
       const query = new URLSearchParams(params).toString();
-      const res = await fetch(`/api/students${query ? `?${query}` : ''}`);
+      const res = await apiFetch(`/api/students${query ? `?${query}` : ''}`);
       const data = await res.json();
       if (res.ok && data.students) {
         this.students = data.students;
       }
       return this.students;
     } catch (err) {
-      console.error('Failed to load students from backend:', err);
+      console.error('Failed to load borrowers:', err);
       return this.students;
     }
   },
 
   async loadLoans() {
     try {
-      const res = await fetch('/api/loans/active');
+      const res = await apiFetch('/api/loans/active');
       const data = await res.json();
       if (res.ok && data.loans) {
         this.loans = data.loans;
       }
       return this.loans;
     } catch (err) {
-      console.error('Failed to load active loans from backend:', err);
+      console.error('Failed to load active loans:', err);
       return this.loans;
     }
   },
 
-  async loadHistory() {
+  async loadHistory(search = '') {
     try {
-      const res = await fetch('/api/loans/history');
+      const q = search ? `?search=${encodeURIComponent(search)}` : '';
+      const res = await apiFetch(`/api/loans/history${q}`);
       const data = await res.json();
       if (res.ok && data.loans) {
         this.loanHistory = data.loans;
       }
       return this.loanHistory;
     } catch (err) {
-      console.error('Failed to load loan history from backend:', err);
+      console.error('Failed to load loan history:', err);
       return this.loanHistory;
     }
   },
 
   async loadUsers() {
     try {
-      const res = await fetch('/api/users');
+      const res = await apiFetch('/api/users');
       const data = await res.json();
       if (res.ok && data.users) {
         this.users = data.users;
       }
       return this.users;
     } catch (err) {
-      console.error('Failed to load users from backend:', err);
       return this.users;
     }
   },
 
-  // ── Synchronous & Asynchronous Helpers ────────────────────
+  async loadResetRequests() {
+    try {
+      const res = await apiFetch('/api/reset-requests');
+      const data = await res.json();
+      if (res.ok && data.requests) {
+        this.resetRequests = data.requests;
+      }
+      return this.resetRequests;
+    } catch (_) {
+      return this.resetRequests;
+    }
+  },
+
+  async resolveResetRequest(id, new_password) {
+    const res = await apiFetch(`/api/reset-requests/${id}/resolve`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ new_password }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || 'Failed to resolve reset request.');
+    await this.loadResetRequests();
+    return data;
+  },
+
+  async dismissResetRequest(id) {
+    const res = await apiFetch(`/api/reset-requests/${id}/dismiss`, { method: 'POST' });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || 'Failed to dismiss reset request.');
+    await this.loadResetRequests();
+    return data;
+  },
+
+  async loadScanLogs(limit = 100) {
+    const res = await apiFetch(`/api/scans?limit=${limit}`);
+    const data = await res.json();
+    if (res.ok && data.logs) this.scanLogs = data.logs;
+    return this.scanLogs;
+  },
+
+  async loadActivityLogs(limit = 100) {
+    const res = await apiFetch(`/api/reports/activity?limit=${limit}`);
+    const data = await res.json();
+    if (res.ok && data.logs) this.activityLogs = data.logs;
+    return this.activityLogs;
+  },
+
+  // ── Lookup Helpers ────────────────────────────────────────
   getStudentByNumber(num) {
     if (!num) return null;
     return this.students.find(s => s.student_number.trim().toUpperCase() === num.trim().toUpperCase()) || null;
@@ -249,14 +372,20 @@ const State = {
   async fetchStudentByNumber(num) {
     if (!num) return null;
     try {
-      const res = await fetch(`/api/students/${encodeURIComponent(num.trim())}`);
+      const res = await apiFetch(`/api/students/${encodeURIComponent(num.trim())}`);
       const data = await res.json();
       if (res.ok && data.found) return data;
       return null;
-    } catch (err) {
-      console.warn('fetchStudentByNumber error:', err);
+    } catch (_) {
       return null;
     }
+  },
+
+  async loadBorrowerLoans(studentId) {
+    const res = await apiFetch(`/api/students/${studentId}/loans`);
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'Failed to load borrower loans.');
+    return data.loans || [];
   },
 
   getInstrumentByTag(tag) {
@@ -267,12 +396,11 @@ const State = {
   async fetchInstrumentByTag(tag) {
     if (!tag) return null;
     try {
-      const res = await fetch(`/api/instruments/${encodeURIComponent(tag.trim())}`);
+      const res = await apiFetch(`/api/instruments/${encodeURIComponent(tag.trim())}`);
       const data = await res.json();
       if (res.ok && data.found) return data;
       return null;
-    } catch (err) {
-      console.warn('fetchInstrumentByTag error:', err);
+    } catch (_) {
       return null;
     }
   },
@@ -304,170 +432,157 @@ const State = {
     };
   },
 
-  // ── Transactions API: Checkout & Return ───────────────────
-  async checkout({ student_id, student_number, borrow_purpose, due_date, instrument_ids, asset_tags, custodian_name }) {
-    const currentUser = this.getCurrentUser();
-    const payload = {
-      student_id,
-      student_number,
-      borrow_purpose: borrow_purpose || 'General Use',
-      due_date,
-      instrument_ids,
-      asset_tags,
-      custodian_name: custodian_name || (currentUser ? currentUser.full_name : 'Admin'),
-    };
-
-    const res = await fetch('/api/loans/checkout', {
+  // ── Loans API ─────────────────────────────────────────────
+  async checkout({ student_id, student_number, borrow_purpose, due_date, instrument_ids, asset_tags }) {
+    const res = await apiFetch('/api/loans/checkout', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
+      body: JSON.stringify({
+        student_id,
+        student_number,
+        borrow_purpose: borrow_purpose || 'Chorale Use',
+        due_date,
+        instrument_ids,
+        asset_tags,
+      }),
     });
-    const data = await res.json();
-
-    if (!res.ok) {
-      throw new Error(data.error || 'Checkout request failed.');
-    }
-
-    // Refresh active loans and inventory in background
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || 'Checkout request failed.');
     await Promise.all([this.loadLoans(), this.loadInstruments()]);
     return data.loan;
   },
 
   async returnItem({ loan_item_id, instrument_id, asset_tag, return_condition, remarks }) {
-    const payload = {
-      loan_item_id,
-      instrument_id,
-      asset_tag,
-      return_condition: return_condition || 'good',
-      remarks: remarks || '',
-    };
-
-    const res = await fetch('/api/loans/return', {
+    const res = await apiFetch('/api/loans/return', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
+      body: JSON.stringify({
+        loan_item_id,
+        instrument_id,
+        asset_tag,
+        return_condition: return_condition || 'good',
+        remarks: remarks || '',
+      }),
     });
-    const data = await res.json();
-
-    if (!res.ok) {
-      throw new Error(data.error || 'Return request failed.');
-    }
-
-    // Refresh active loans, history, and inventory in background
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || 'Return request failed.');
     await Promise.all([this.loadLoans(), this.loadHistory(), this.loadInstruments()]);
     return data;
   },
 
-  // ── Students Management API ───────────────────────────────
+  async logLoanFollowup(loanId, followup_note) {
+    const res = await apiFetch(`/api/loans/${loanId}/followup`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ followup_note }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || 'Failed to save follow-up note.');
+    await this.loadLoans();
+    return data.loan;
+  },
+
+  // ── Borrowers Management API ──────────────────────────────
   async addStudent(data) {
-    const res = await fetch('/api/students', {
+    const res = await apiFetch('/api/students', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(data),
     });
-    const result = await res.json();
+    const result = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(result.error || 'Failed to add borrower.');
+    await this.loadStudents();
+    return result.student;
+  },
 
-    if (!res.ok) {
-      throw new Error(result.error || 'Failed to add student.');
-    }
-
+  async updateBorrower(id, updates) {
+    const res = await apiFetch(`/api/students/${id}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(updates),
+    });
+    const result = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(result.error || 'Failed to update borrower.');
     await this.loadStudents();
     return result.student;
   },
 
   async importCsv(csvText) {
-    const res = await fetch('/api/students/import-csv', {
+    const res = await apiFetch('/api/students/import-csv', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ csvText }),
     });
-    const result = await res.json();
-
-    if (!res.ok) {
-      throw new Error(result.error || 'CSV import failed.');
-    }
-
+    const result = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(result.error || 'CSV import failed.');
     await this.loadStudents();
     return result;
   },
 
   async toggleStudentStatus(id) {
     const s = this.students.find(st => st.id === id);
-    if (!s) throw new Error('Student not found.');
+    if (!s) throw new Error('Borrower not found.');
     const newStatus = s.status === 'active' ? 'suspended' : 'active';
-
-    const res = await fetch(`/api/students/${id}`, {
+    const res = await apiFetch(`/api/students/${id}`, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ status: newStatus }),
     });
-    const result = await res.json();
-
-    if (!res.ok) {
-      throw new Error(result.error || 'Failed to update student status.');
-    }
-
+    const result = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(result.error || 'Failed to update borrower status.');
     await this.loadStudents();
     return result.student;
   },
 
   async deleteStudent(id) {
-    const res = await fetch(`/api/students/${id}`, {
-      method: 'DELETE',
-    });
-    const result = await res.json();
-
-    if (!res.ok) {
-      throw new Error(result.error || 'Failed to delete student.');
-    }
-
+    const res = await apiFetch(`/api/students/${id}`, { method: 'DELETE' });
+    const result = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(result.error || 'Failed to delete borrower.');
     await this.loadStudents();
     return true;
   },
 
   // ── Instruments Inventory API ─────────────────────────────
   async addInstrument(data) {
-    const res = await fetch('/api/instruments', {
+    const res = await apiFetch('/api/instruments', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(data),
     });
-    const result = await res.json();
-
-    if (!res.ok) {
-      throw new Error(result.error || 'Failed to register instrument.');
-    }
-
+    const result = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(result.error || 'Failed to register instrument.');
     await this.loadInstruments();
     return result.instrument;
   },
 
   async updateInstrument(id, updates) {
-    const res = await fetch(`/api/instruments/${id}`, {
+    const res = await apiFetch(`/api/instruments/${id}`, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(updates),
     });
-    const result = await res.json();
+    const result = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(result.error || 'Failed to update instrument.');
+    await this.loadInstruments();
+    return result.instrument;
+  },
 
-    if (!res.ok) {
-      throw new Error(result.error || 'Failed to update instrument.');
-    }
-
+  async repairInstrument(id, payload = {}) {
+    const res = await apiFetch(`/api/instruments/${id}/repair`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    const result = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(result.error || 'Failed to mark instrument repaired.');
     await this.loadInstruments();
     return result.instrument;
   },
 
   async deleteInstrument(id) {
-    const res = await fetch(`/api/instruments/${id}`, {
-      method: 'DELETE',
-    });
-    const result = await res.json();
-
-    if (!res.ok) {
-      throw new Error(result.error || 'Failed to delete instrument.');
-    }
-
+    const res = await apiFetch(`/api/instruments/${id}`, { method: 'DELETE' });
+    const result = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(result.error || 'Failed to delete instrument.');
     await this.loadInstruments();
     return true;
   },
@@ -478,92 +593,74 @@ const State = {
   },
 
   async addUser({ username, password, full_name, role }) {
-    const res = await fetch('/api/users', {
+    const res = await apiFetch('/api/users', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ username, password, full_name, role }),
     });
-    const result = await res.json();
-
-    if (!res.ok) {
-      throw new Error(result.error || 'Failed to register user.');
-    }
-
+    const result = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(result.error || 'Failed to register user.');
     await this.loadUsers();
     return result.user;
   },
 
   async deleteUser(id) {
-    const res = await fetch(`/api/users/${id}`, {
-      method: 'DELETE',
-    });
-    const result = await res.json();
-
-    if (!res.ok) {
-      throw new Error(result.error || 'Failed to delete user.');
-    }
-
+    const res = await apiFetch(`/api/users/${id}`, { method: 'DELETE' });
+    const result = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(result.error || 'Failed to delete user.');
     await this.loadUsers();
     return true;
   },
 
   async updateUser(id, { full_name, username, role, password }) {
-    const res = await fetch('/api/users/' + id, {
+    const res = await apiFetch('/api/users/' + id, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ full_name, username, role, password }),
     });
     const result = await res.json().catch(() => ({}));
-
-    if (!res.ok) {
-      throw new Error(result.error || 'Failed to update user account.');
-    }
+    if (!res.ok) throw new Error(result.error || 'Failed to update user account.');
 
     await this.loadUsers();
-
-    // If updating currently logged in user, refresh localStorage session
     const current = this.getCurrentUser();
     if (current && current.id === result.user.id) {
-      const updatedSession = { ...current, ...result.user };
-      localStorage.setItem(STORAGE_KEYS.CURRENT_USER, JSON.stringify(updatedSession));
+      localStorage.setItem(STORAGE_KEYS.CURRENT_USER, JSON.stringify({ ...current, ...result.user }));
     }
-
     return result.user;
   },
 
   async updateProfile({ full_name, username, current_password, new_password }) {
-    const current = this.getCurrentUser();
-    if (!current || !current.id) {
-      throw new Error('No active user session found. Please sign in again.');
-    }
-
-    const res = await fetch('/api/users/profile', {
+    const res = await apiFetch('/api/users/profile', {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        user_id: current.id,
-        full_name,
-        username,
-        current_password,
-        new_password,
-      }),
+      body: JSON.stringify({ full_name, username, current_password, new_password }),
     });
     const result = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(result.error || 'Failed to update profile.');
 
-    if (!res.ok) {
-      throw new Error(result.error || 'Failed to update profile.');
+    const current = this.getCurrentUser();
+    if (current) {
+      localStorage.setItem(STORAGE_KEYS.CURRENT_USER, JSON.stringify({ ...current, ...result.user }));
     }
-
-    // Refresh active session in localStorage
-    const updatedSession = { ...current, ...result.user };
-    localStorage.setItem(STORAGE_KEYS.CURRENT_USER, JSON.stringify(updatedSession));
-
-    await this.loadUsers();
+    if (current && current.role === 'admin') await this.loadUsers();
     return result.user;
+  },
+
+  // ── Downloads (Authorized via Bearer query param) ─────────
+  downloadBackup() {
+    const token = getAuthToken();
+    window.location.href = `/api/settings/backup?token=${encodeURIComponent(token)}`;
+  },
+
+  exportReportCsv(type) {
+    const token = getAuthToken();
+    window.location.href = `/api/reports/export/${encodeURIComponent(type)}?token=${encodeURIComponent(token)}`;
   },
 };
 
-// Expose globally
-if (typeof window !== 'undefined') window.State = State;
+if (typeof window !== 'undefined') {
+  window.State = State;
+  window.apiFetch = apiFetch;
+  window.getAuthToken = getAuthToken;
+}
 if (typeof globalThis !== 'undefined') globalThis.State = State;
-

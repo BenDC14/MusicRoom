@@ -3,28 +3,26 @@
 const express = require('express');
 const router = express.Router();
 const db = require('../database/db');
+const { requireAuth, requireAdmin } = require('../middleware/auth');
 
-// ── POST /api/scans ──────────────────────────────────────────────────────────
-// Durably records every optical QR code / barcode capture into tbl_scan_logs
-router.post('/', (req, res) => {
+// ── POST /api/scans ───────────────────────────────────────────
+router.post('/', requireAuth, (req, res) => {
   try {
-    const { scanned_payload, scan_type, action_context, user_id } = req.body;
+    const { scanned_payload, scan_type, action_context } = req.body || {};
 
     if (!scanned_payload || typeof scanned_payload !== 'string' || !scanned_payload.trim()) {
       return res.status(400).json({ error: 'scanned_payload is required.' });
     }
 
     const payload = scanned_payload.trim();
-
-    // Auto-detect scan type if omitted or marked unknown
     let resolvedType = scan_type;
     if (!resolvedType || resolvedType === 'unknown') {
-      const studentMatch = db.prepare('SELECT id FROM students WHERE student_number = ?').get(payload);
-      if (studentMatch || /^\d{4}-\d{4}$/.test(payload) || payload.toUpperCase().startsWith('STU-')) {
+      const studentMatch = db.prepare('SELECT id FROM students WHERE UPPER(TRIM(student_number)) = UPPER(?)').get(payload);
+      if (studentMatch || /^\d{4}-\d{4}$/.test(payload) || /^(STU|INST|FAC)-/i.test(payload)) {
         resolvedType = 'student_badge';
       } else {
-        const instrumentMatch = db.prepare('SELECT id FROM instruments WHERE asset_tag = ?').get(payload);
-        if (instrumentMatch || /^(FLUTE|VIOLIN|TRUMPET|CLARINET|DRUM|KEYBOARD|SAXOPHONE|GUITAR|MR-)/i.test(payload)) {
+        const instrumentMatch = db.prepare('SELECT id FROM instruments WHERE UPPER(TRIM(asset_tag)) = UPPER(?)').get(payload);
+        if (instrumentMatch || /^(FLUTE|VIOLIN|TRUMPET|CLARINET|DRUM|KEYBOARD|SAXOPHONE|GUITAR|MR)-/i.test(payload)) {
           resolvedType = 'instrument_tag';
         } else {
           resolvedType = 'unknown';
@@ -36,12 +34,11 @@ router.post('/', (req, res) => {
       ? action_context
       : 'general';
 
-    const stmt = db.prepare(`
+    const userId = req.user && req.user.id ? req.user.id : null;
+    const result = db.prepare(`
       INSERT INTO scan_logs (scanned_payload, scan_type, scanned_by_user_id, action_context)
       VALUES (?, ?, ?, ?)
-    `);
-
-    const result = stmt.run(payload, resolvedType, user_id || null, resolvedContext);
+    `).run(payload, resolvedType, userId, resolvedContext);
 
     return res.status(201).json({
       success: true,
@@ -49,7 +46,7 @@ router.post('/', (req, res) => {
       scanned_payload: payload,
       scan_type: resolvedType,
       action_context: resolvedContext,
-      timestamp: new Date().toISOString()
+      timestamp: new Date().toISOString(),
     });
   } catch (err) {
     console.error('[API /api/scans POST] Error logging scan:', err);
@@ -57,11 +54,10 @@ router.post('/', (req, res) => {
   }
 });
 
-// ── GET /api/scans ───────────────────────────────────────────────────────────
-// Returns chronological optical scan history for auditing and diagnostics
-router.get('/', (req, res) => {
+// ── GET /api/scans (Admin Only) ───────────────────────────────
+router.get('/', requireAdmin, (req, res) => {
   try {
-    const limit = Math.min(parseInt(req.query.limit, 10) || 50, 200);
+    const limit = Math.min(parseInt(req.query.limit, 10) || 100, 300);
     const { scan_type, action_context } = req.query;
 
     let sql = `
@@ -78,12 +74,10 @@ router.get('/', (req, res) => {
       where.push('s.scan_type = ?');
       params.push(scan_type);
     }
-
     if (action_context) {
       where.push('s.action_context = ?');
       params.push(action_context);
     }
-
     if (where.length > 0) {
       sql += ' WHERE ' + where.join(' AND ');
     }
@@ -92,12 +86,7 @@ router.get('/', (req, res) => {
     params.push(limit);
 
     const logs = db.prepare(sql).all(...params);
-
-    return res.json({
-      success: true,
-      count: logs.length,
-      logs
-    });
+    return res.json({ success: true, count: logs.length, logs });
   } catch (err) {
     console.error('[API /api/scans GET] Error fetching scan logs:', err);
     return res.status(500).json({ error: 'Internal server error while fetching scan logs.' });

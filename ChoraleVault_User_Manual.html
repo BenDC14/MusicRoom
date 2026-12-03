@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>ChoraleVault — User Manual &amp; Presentation Guide</title>
+  <style>
+    * { box-sizing: border-box; }
+    @page { size: A4; margin: 16mm 16mm 18mm 16mm; }
+    body {
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      color: #0f172a;
+      line-height: 1.5;
+      font-size: 10.5pt;
+      margin: 0;
+      padding: 0;
+    }
+    .cover-bar {
+      border-bottom: 3px solid #4f46e5;
+      padding-bottom: 12px;
+      margin-bottom: 18px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .badge {
+      width: 38px; height: 38px;
+      border-radius: 9px;
+      background: #4f46e5;
+      color: #fff;
+      font-weight: 800;
+      font-size: 14pt;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    h1 { font-size: 19pt; margin: 0; letter-spacing: -0.02em; }
+    .subtitle { font-size: 9.5pt; color: #475569; margin-top: 2px; }
+    .meta { text-align: right; font-size: 8.5pt; color: #64748b; }
+
+    h2 {
+      font-size: 12.5pt;
+      color: #1e293b;
+      border-left: 4px solid #4f46e5;
+      padding-left: 8px;
+      margin: 18px 0 8px;
+      page-break-after: avoid;
+    }
+    h3 {
+      font-size: 10.5pt;
+      color: #334155;
+      margin: 12px 0 4px;
+      page-break-after: avoid;
+    }
+    p { margin: 5px 0 8px; }
+    ul, ol { margin: 5px 0 10px; padding-left: 20px; }
+    li { margin-bottom: 4px; }
+    code {
+      font-family: Consolas, monospace;
+      font-size: 9pt;
+      background: #f1f5f9;
+      padding: 1px 5px;
+      border-radius: 4px;
+      border: 1px solid #e2e8f0;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 8px 0 12px;
+      font-size: 9.5pt;
+      page-break-inside: avoid;
+    }
+    th, td {
+      border: 1px solid #cbd5e1;
+      padding: 6px 8px;
+      text-align: left;
+      vertical-align: top;
+    }
+    th {
+      background: #f8fafc;
+      font-weight: 700;
+      color: #334155;
+    }
+    .callout {
+      background: #f8fafc;
+      border: 1px solid #cbd5e1;
+      border-left: 4px solid #0f172a;
+      border-radius: 6px;
+      padding: 8px 12px;
+      margin: 8px 0 12px;
+      font-size: 9.5pt;
+      page-break-inside: avoid;
+    }
+    .callout-indigo {
+      background: #eef2ff;
+      border-color: #c7d2fe;
+      border-left-color: #4f46e5;
+    }
+    .step-box {
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      padding: 10px 12px;
+      margin-bottom: 8px;
+      page-break-inside: avoid;
+    }
+    .step-title { font-weight: 700; color: #1e293b; margin-bottom: 4px; }
+  </style>
+</head>
+<body>
+
+  <div class="cover-bar">
+    <div class="brand">
+      <div class="badge">CV</div>
+      <div>
+        <h1>ChoraleVault</h1>
+        <div class="subtitle">Chorale Instrument Inventory &amp; Borrowing System — User Manual</div>
+      </div>
+    </div>
+    <div class="meta">
+      <div><strong>Server:</strong> http://localhost:3000</div>
+      <div><strong>Database:</strong> Local SQLite (Offline-Ready)</div>
+    </div>
+  </div>
+
+  <h2>1. What ChoraleVault Does</h2>
+  <p>
+    ChoraleVault tracks who borrows each instrument, when it is due back (default <strong>24 hours</strong> from checkout),
+    and what condition it was returned in. It works offline on the custodian computer using local QR generation, local
+    camera scanning, and a local SQLite database.
+  </p>
+  <ul>
+    <li><strong>Borrowers Supported:</strong> Students, Instructors / Faculty, and Chorale Staff.</li>
+    <li><strong>QR Identification:</strong> Separate dark-framed Borrower Passes and indigo-framed Instrument Asset Tags, with cross-scan validation so scanning an instrument in borrower mode (or vice versa) shows an error instead of creating bad records.</li>
+    <li><strong>Overdue Accountability:</strong> Readable contact numbers, chorale group names, one-click Copy, follow-up notes, and automatic checkout blocking for borrowers with overdue items.</li>
+  </ul>
+
+  <h2>2. Starting the System</h2>
+  <ol>
+    <li>Open PowerShell or terminal inside the project folder (<code>MusicRoom</code> or <code>musicroom-frontend</code>).</li>
+    <li>Run <code>npm start</code> (or <code>node server.js</code>).</li>
+    <li>Open Google Chrome or Microsoft Edge at <code>http://localhost:3000</code>.</li>
+  </ol>
+  <div class="callout">
+    <strong>Camera Note:</strong> Browsers allow live webcam access on <code>http://localhost:3000</code> or HTTPS.
+    If no webcam is sharp or available, use <strong>Scan QR Image</strong> (upload a saved/screenshot QR PNG) or type the code in the input field.
+  </div>
+
+  <h2>3. User Roles &amp; Permissions</h2>
+  <table>
+    <thead>
+      <tr>
+        <th style="width:20%;">Role</th>
+        <th style="width:45%;">Allowed Pages</th>
+        <th style="width:35%;">Key Rules</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><strong>Admin</strong></td>
+        <td>Dashboard, Checkout Desk, Return Desk, Active Loans, Inventory, Maintenance, Borrowers, Reports &amp; Exports, Staff Accounts, Audit &amp; Scan Logs, System Settings</td>
+        <td>Can customize branding/policies, override the 1-day due limit for multi-day trips, repair instruments, manage users, approve password resets, and download DB backups.</td>
+      </tr>
+      <tr>
+        <td><strong>Staff</strong></td>
+        <td>Dashboard, Checkout Desk, Return Desk, Active Loans</td>
+        <td>Handles daily borrowing and returns. Follows the configured 24-hour / max-day limit for students (cannot modify inventory, borrowers, or system settings).</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <h2>4. Signing In &amp; Password Recovery</h2>
+  <ul>
+    <li><strong>Show / Hide Password:</strong> Click the eye icon inside any password box (Login, Register User, Edit User, Account Settings, or Recovery) to verify what you typed.</li>
+    <li><strong>Staff Forgot Password:</strong> Click <strong>Forgot password?</strong> on the sign-in screen, enter your username and an optional note, and submit. Unknown usernames are rejected immediately (so Admin never receives false requests). For valid accounts, an Admin opens <strong>Staff Accounts</strong>, sees the amber <em>Pending Password Reset Requests</em> box, clicks <strong>Set Password</strong>, and gives you the temporary password.</li>
+    <li><strong>Admin Recovery PIN:</strong> On the <strong>Admin Recovery PIN</strong> tab inside <em>Forgot password?</em>, enter an Admin username, the Recovery PIN (default <code>2026</code>, changeable in System Settings), and a new password (min. 6 characters).</li>
+    <li><strong>Personal Profile Settings:</strong> Click your name in the top-right corner at any time to change your full name, username, or password.</li>
+  </ul>
+
+  <h2>5. Loading Borrowers (Students &amp; Instructors) &amp; Printing QR Passes</h2>
+  <p>Open <strong>Borrowers</strong> from the sidebar (Admin only):</p>
+  <ol>
+    <li><strong>Single Borrower:</strong> Click <strong>+ Add Borrower</strong>, pick the type (<code>Student</code>, <code>Instructor / Faculty</code>, or <code>Chorale Staff</code>), and fill in ID number, name, org/voice section, and contact number.</li>
+    <li><strong>Bulk CSV Import (Recommended for Chorale Roster):</strong>
+      <ul>
+        <li>Click <strong>Import CSV</strong>, then click <strong>Download Sample CSV</strong> to open the template in Excel or Notepad.</li>
+        <li>Columns: <code>student_number, full_name, department_or_org, contact_number, borrower_type</code> (<code>borrower_type</code> is optional and defaults to <code>student</code>; use <code>instructor</code> for faculty/conductors).</li>
+        <li>Upload the <code>.csv</code> file. After import completes, click <strong>Print Imported QR Badges</strong> right inside the summary box (A4 sheet), or click <strong>Badge</strong> on any row to preview, download PNG, or print a single badge with selectable paper size (<strong>Exact Card 96x62mm</strong>, <strong>A6</strong>, or <strong>A4</strong>).</li>
+      </ul>
+    </li>
+    <li><strong>Editing or Suspending:</strong> Click <strong>Edit</strong> to fix a borrower's name, type, organization, or contact number. Click <strong>Suspend</strong> to block borrowing without deleting loan history.</li>
+  </ol>
+
+  <h2>6. Inventory, QR Asset Labels &amp; Maintenance</h2>
+  <ul>
+    <li><strong>Adding &amp; Editing Instruments:</strong> Go to <strong>Inventory</strong> to add items, edit serial numbers, conditions, or notes, and delete unused items.</li>
+    <li><strong>QR Labels:</strong> Click <strong>QR</strong> on any instrument row to preview, download PNG, or print a single sticker (<strong>Exact Sticker 96x38mm</strong>, <strong>A6</strong>, or <strong>A4</strong>), or click <strong>Print QR Labels</strong> to select multiple instruments for an <strong>A4</strong> or <strong>Letter</strong> sticker sheet.</li>
+    <li><strong>Maintenance Queue:</strong> Whenever a returned instrument is marked <code>Damaged</code>, it automatically moves to <strong>Maintenance</strong> with its damage remarks. After fixing it, open <strong>Maintenance</strong>, click <strong>Mark Repaired</strong>, select condition (<code>Good</code>/<code>Fair</code>), enter a repair note, and it returns to <code>Available</code>.</li>
+  </ul>
+
+  <h2>7. Daily Checkout &amp; Return Desk Workflow</h2>
+  <h3>Checkout Desk</h3>
+  <ol>
+    <li>Click <strong>Scan Borrower QR</strong> (camera / image upload / manual ID) to load the borrower. If the ID is unregistered, Quick-Register appears. If an Instrument QR is scanned here by mistake, ChoraleVault blocks it and warns you.</li>
+    <li>Click <strong>Scan Instrument Tag</strong> (or enter tags manually) to add one or more <code>Available</code> instruments to the cart.</li>
+    <li>Enter the <strong>Purpose</strong> (e.g., <em>Chorale Rehearsal</em>). The <strong>Due Date &amp; Time</strong> defaults to <strong>24 hours from checkout</strong>. Staff are limited to the configured max day rule for students; Admins (and Instructors, if enabled in Settings) can set multi-day due dates for events.</li>
+    <li>Click <strong>Confirm Checkout</strong>. A printable <strong>Borrowing Receipt Slip</strong> opens immediately with selectable paper sizes (<strong>Matched Slip 115x145mm</strong>, <strong>Thermal 80mm</strong>, <strong>A6</strong>, <strong>A5</strong>, or <strong>A4</strong>).</li>
+  </ol>
+
+  <h3>Return Desk</h3>
+  <ol>
+    <li>Open <strong>Return Desk</strong> and scan the returning instrument's QR tag (or enter it manually).</li>
+    <li>Review the borrower, due time, and overdue status (if late).</li>
+    <li>Select <strong>Return Condition</strong> (<code>Good / Intact</code>, <code>Damaged</code>, or <code>Missing / Lost</code>) and enter optional remarks.</li>
+    <li>Click <strong>Confirm Return</strong>. Instrument status updates automatically, and a printable <strong>Return Receipt Slip</strong> opens (with the same paper-size selector, and clean output free of dashboard stats).</li>
+  </ol>
+
+  <h2>8. Handling Overdue Items, Reports &amp; System Settings</h2>
+  <ul>
+    <li><strong>Overdue Follow-Up:</strong> On the <strong>Dashboard</strong> and <strong>Active Loans</strong>, overdue rows display the borrower's readable phone number, a <strong>Copy</strong> button, their chorale/organization, and a <strong>Follow-Up</strong> button where custodians log notes (e.g., <em>"Messaged borrower"</em> or <em>"Followed up at rehearsal"</em>).</li>
+    <li><strong>Reports &amp; Exports:</strong> Open <strong>Reports &amp; Exports</strong> to download CSV spreadsheets for Inventory, Active &amp; Overdue Loans, Loan History, or Borrowers.</li>
+    <li><strong>Audit &amp; Scan Logs:</strong> Open <strong>Audit &amp; Scan Logs</strong> to inspect both administrative actions and raw optical QR scan records.</li>
+    <li><strong>System Settings:</strong> Open <strong>System Settings</strong> (Admin only) to rename the system, update Organization / Room / Academic Year, adjust 24-hour / multi-day policies and overdue blocking, customize QR frame colors, edit categories, change the Admin Recovery PIN, or download a live SQLite <code>.db</code> backup.</li>
+  </ul>
+
+  <h2>9. Presentation Demo Guide (Step-by-Step for Tomorrow)</h2>
+  <div class="callout callout-indigo">
+    <strong>Before Presenting:</strong> Start the server (<code>npm start</code>), open <code>http://localhost:3000</code>, and have one Student QR PNG (e.g., <code>2024-0002</code>) and one Available Instrument QR PNG (e.g., <code>VIOLIN-002</code> or <code>FLUTE-003</code>) downloaded and ready on your laptop if the room webcam is blurry.
+  </div>
+  <div class="step-box">
+    <div class="step-title">Step 1 — Sign In &amp; Recovery Controls (1 min)</div>
+    Show the <strong>ChoraleVault</strong> login screen, demonstrate the <strong>Show/Hide Password</strong> eye icon, briefly click <strong>Forgot password?</strong> to show both the Staff Reset Request and Admin Recovery PIN tabs, then sign in as <code>admin</code>.
+  </div>
+  <div class="step-box">
+    <div class="step-title">Step 2 — Executive Dashboard &amp; Overdue Follow-Up (1 min)</div>
+    Point out the KPI cards, Category bars, and <em>Overdue Borrowings</em> list showing the borrower's readable phone number, Copy button, and Chorale group. Click <strong>Follow-Up</strong> and save a quick note (e.g., <em>"Followed up at Chorale rehearsal"</em>).
+  </div>
+  <div class="step-box">
+    <div class="step-title">Step 3 — Borrowers CSV Import &amp; QR Badges (1 min)</div>
+    Open <strong>Borrowers</strong>, show Students + Instructor (<code>INST-001</code>) filter, open <strong>Import CSV</strong> to highlight the <strong>Download Sample CSV</strong> template, and open any row's <strong>Badge</strong> modal to show the automatically generated QR pass.
+  </div>
+  <div class="step-box">
+    <div class="step-title">Step 4 — Live Checkout, Cross-Type QR Guard &amp; Return (1.5 min)</div>
+    Open <strong>Checkout Desk</strong>, scan/select a borrower QR (<code>2024-0002</code>), scan/add an instrument (<code>VIOLIN-002</code>), show the automatic <strong>24-hour default due time</strong>, and click <strong>Confirm Checkout</strong> to display the printable Borrowing Receipt Slip. Then open <strong>Return Desk</strong>, scan/search the same instrument, select <em>Good</em>, and show the Return Receipt Slip.
+  </div>
+  <div class="step-box">
+    <div class="step-title">Step 5 — Admin Controls, Maintenance, Reports &amp; Settings (30 sec)</div>
+    Briefly click <strong>Maintenance</strong> (repair queue), <strong>Reports &amp; Exports</strong> (1-click CSV), <strong>Audit &amp; Scan Logs</strong>, and <strong>System Settings</strong> (where Admin changes branding, 24h / multi-day rules, Recovery PIN, and downloads database backups).
+  </div>
+
+</body>
+</html>

@@ -1,8 +1,8 @@
 const express = require('express');
 const router = express.Router();
 const db = require('../database/db');
+const { requireAuth, requireAdmin } = require('../middleware/auth');
 
-// Helper to calculate statistics
 function computeInstrumentStats() {
   const instruments = db.prepare('SELECT status FROM instruments').all();
   return {
@@ -14,31 +14,39 @@ function computeInstrumentStats() {
   };
 }
 
-// ── GET /api/instruments ────────────────────────────────────────
-// Get all instruments with optional filter support (category, status, search)
-router.get('/', (req, res) => {
+// ── GET /api/instruments ──────────────────────────────────────
+router.get('/', requireAuth, (req, res) => {
   try {
     const { category, status, search } = req.query;
-    let query = 'SELECT * FROM instruments WHERE 1=1';
+    let query = `
+      SELECT i.*,
+        (
+          SELECT li.remarks
+          FROM loan_items li
+          WHERE li.instrument_id = i.id AND li.return_condition = 'damaged' AND li.remarks != ''
+          ORDER BY li.id DESC
+          LIMIT 1
+        ) AS last_damage_remark
+      FROM instruments i
+      WHERE 1=1
+    `;
     const params = [];
 
     if (category) {
-      query += ' AND LOWER(category) = LOWER(?)';
+      query += ' AND LOWER(i.category) = LOWER(?)';
       params.push(category.trim());
     }
-
     if (status) {
-      query += ' AND LOWER(status) = LOWER(?)';
+      query += ' AND LOWER(i.status) = LOWER(?)';
       params.push(status.trim());
     }
-
     if (search && search.trim()) {
-      query += ' AND (LOWER(asset_tag) LIKE ? OR LOWER(name) LIKE ? OR LOWER(serial_number) LIKE ? OR LOWER(notes) LIKE ?)';
+      query += ' AND (LOWER(i.asset_tag) LIKE ? OR LOWER(i.name) LIKE ? OR LOWER(i.serial_number) LIKE ? OR LOWER(i.notes) LIKE ?)';
       const term = `%${search.trim().toLowerCase()}%`;
       params.push(term, term, term, term);
     }
 
-    query += ' ORDER BY id ASC';
+    query += ' ORDER BY i.id ASC';
     const instruments = db.prepare(query).all(...params);
     const stats = computeInstrumentStats();
 
@@ -54,14 +62,13 @@ router.get('/', (req, res) => {
   }
 });
 
-// ── GET /api/instruments/:asset_tag ─────────────────────────────
-// Lookup item availability and active loan details by scanned QR tag
-router.get('/:asset_tag', (req, res) => {
+// ── GET /api/instruments/:asset_tag ───────────────────────────
+router.get('/:asset_tag', requireAuth, (req, res) => {
   try {
     const assetTag = (req.params.asset_tag || '').trim().toUpperCase();
 
     const instrument = db.prepare(`
-      SELECT * FROM instruments 
+      SELECT * FROM instruments
       WHERE UPPER(TRIM(asset_tag)) = ?
     `).get(assetTag);
 
@@ -72,9 +79,8 @@ router.get('/:asset_tag', (req, res) => {
       });
     }
 
-    // Lookup active loan for this instrument if borrowed
     const activeLoanData = db.prepare(`
-      SELECT 
+      SELECT
         l.id AS loan_id,
         l.student_id,
         l.custodian_name,
@@ -86,6 +92,7 @@ router.get('/:asset_tag', (req, res) => {
         s.full_name AS student_name,
         s.department_or_org,
         s.contact_number,
+        s.borrower_type,
         li.id AS loan_item_id,
         li.instrument_id,
         li.asset_tag,
@@ -113,6 +120,7 @@ router.get('/:asset_tag', (req, res) => {
           full_name: activeLoanData.student_name,
           department_or_org: activeLoanData.department_or_org,
           contact_number: activeLoanData.contact_number,
+          borrower_type: activeLoanData.borrower_type || 'student',
         },
         custodian_name: activeLoanData.custodian_name,
         borrow_purpose: activeLoanData.borrow_purpose,
@@ -136,11 +144,10 @@ router.get('/:asset_tag', (req, res) => {
   }
 });
 
-// ── POST /api/instruments ───────────────────────────────────────
-// Register a new physical asset tag
-router.post('/', (req, res) => {
+// ── POST /api/instruments (Admin Only) ────────────────────────
+router.post('/', requireAdmin, (req, res) => {
   try {
-    const { asset_tag, name, category, serial_number, condition, status, notes } = req.body;
+    const { asset_tag, name, category, serial_number, condition, status, notes } = req.body || {};
 
     const tag = (asset_tag || '').trim().toUpperCase();
     const instName = (name || '').trim();
@@ -153,11 +160,9 @@ router.post('/', (req, res) => {
     if (!tag || !instName || !cat) {
       return res.status(400).json({ error: 'Asset tag, name, and category are required.' });
     }
-
     if (!['good', 'fair', 'damaged'].includes(cond)) {
       return res.status(400).json({ error: 'Condition must be "good", "fair", or "damaged".' });
     }
-
     if (!['available', 'borrowed', 'maintenance', 'missing'].includes(stat)) {
       return res.status(400).json({ error: 'Status must be "available", "borrowed", "maintenance", or "missing".' });
     }
@@ -167,13 +172,13 @@ router.post('/', (req, res) => {
       return res.status(409).json({ error: `Asset tag "${tag}" already exists.` });
     }
 
-    const insert = db.prepare(`
+    const info = db.prepare(`
       INSERT INTO instruments (asset_tag, name, category, serial_number, condition, status, notes)
       VALUES (?, ?, ?, ?, ?, ?, ?)
-    `);
-    const info = insert.run(tag, instName, cat, serial, cond, stat, instNotes);
+    `).run(tag, instName, cat, serial, cond, stat, instNotes);
 
     const newInst = db.prepare('SELECT * FROM instruments WHERE id = ?').get(info.lastInsertRowid);
+    db.logActivity(req.user, 'create_instrument', 'instrument', tag, `Added ${instName} (${cat})`);
 
     return res.status(201).json({
       success: true,
@@ -186,9 +191,50 @@ router.post('/', (req, res) => {
   }
 });
 
-// ── PUT /api/instruments/:id ────────────────────────────────────
-// Update instrument condition, status, or details
-router.put('/:id', (req, res) => {
+// ── PUT /api/instruments/:id/repair (Admin Only — Mark Repaired) ─
+router.put('/:id/repair', requireAdmin, (req, res) => {
+  try {
+    const id = parseInt(req.params.id, 10);
+    const existing = db.prepare('SELECT * FROM instruments WHERE id = ?').get(id);
+    if (!existing) {
+      return res.status(404).json({ error: 'Instrument not found.' });
+    }
+    if (existing.status === 'borrowed') {
+      return res.status(400).json({ error: 'Cannot mark a borrowed instrument repaired. Process its return first.' });
+    }
+
+    const { repair_note, condition } = req.body || {};
+    const finalCond = ['good', 'fair'].includes(String(condition || '').toLowerCase())
+      ? String(condition).toLowerCase()
+      : 'good';
+
+    const cleanRepairNote = String(repair_note || '').trim();
+    const stamp = new Date().toISOString().slice(0, 10);
+    const noteLine = cleanRepairNote ? `[Repaired ${stamp}]: ${cleanRepairNote}` : `[Repaired ${stamp}]`;
+    const mergedNotes = existing.notes ? `${existing.notes}\n${noteLine}` : noteLine;
+
+    db.prepare(`
+      UPDATE instruments
+      SET status = 'available', condition = ?, notes = ?
+      WHERE id = ?
+    `).run(finalCond, mergedNotes, id);
+
+    const updated = db.prepare('SELECT * FROM instruments WHERE id = ?').get(id);
+    db.logActivity(req.user, 'repair_instrument', 'instrument', existing.asset_tag, noteLine);
+
+    return res.json({
+      success: true,
+      message: `${existing.asset_tag} marked repaired and returned to Available inventory.`,
+      instrument: updated,
+    });
+  } catch (err) {
+    console.error('Repair instrument error:', err);
+    return res.status(500).json({ error: 'Failed to update repair status.' });
+  }
+});
+
+// ── PUT /api/instruments/:id (Admin Only) ─────────────────────
+router.put('/:id', requireAdmin, (req, res) => {
   try {
     const id = parseInt(req.params.id, 10);
     const existing = db.prepare('SELECT * FROM instruments WHERE id = ?').get(id);
@@ -196,24 +242,22 @@ router.put('/:id', (req, res) => {
       return res.status(404).json({ error: 'Instrument not found.' });
     }
 
-    const { name, category, serial_number, condition, status, notes } = req.body;
+    const { name, category, serial_number, condition, status, notes } = req.body || {};
 
-    const newName = name !== undefined ? name.trim() : existing.name;
-    const newCategory = category !== undefined ? category.trim() : existing.category;
-    const newSerial = serial_number !== undefined ? serial_number.trim() : existing.serial_number;
-    const newCondition = condition !== undefined ? condition.trim().toLowerCase() : existing.condition;
-    const newStatus = status !== undefined ? status.trim().toLowerCase() : existing.status;
-    const newNotes = notes !== undefined ? notes.trim() : existing.notes;
+    const newName = name !== undefined ? String(name).trim() : existing.name;
+    const newCategory = category !== undefined ? String(category).trim() : existing.category;
+    const newSerial = serial_number !== undefined ? String(serial_number).trim() : existing.serial_number;
+    const newCondition = condition !== undefined ? String(condition).trim().toLowerCase() : existing.condition;
+    const newStatus = status !== undefined ? String(status).trim().toLowerCase() : existing.status;
+    const newNotes = notes !== undefined ? String(notes).trim() : existing.notes;
 
     if (!['good', 'fair', 'damaged'].includes(newCondition)) {
       return res.status(400).json({ error: 'Invalid condition. Allowed: "good", "fair", "damaged".' });
     }
-
     if (!['available', 'borrowed', 'maintenance', 'missing'].includes(newStatus)) {
       return res.status(400).json({ error: 'Invalid status. Allowed: "available", "borrowed", "maintenance", "missing".' });
     }
 
-    // Safety guard: if actively borrowed, prevent changing status to available manually without return
     if (existing.status === 'borrowed' && newStatus === 'available') {
       const activeLoan = db.prepare(`
         SELECT l.id FROM loan_items li
@@ -222,18 +266,19 @@ router.put('/:id', (req, res) => {
       `).get(id);
       if (activeLoan) {
         return res.status(400).json({
-          error: `Cannot set status to "available" while item is actively borrowed under Loan #${activeLoan.id}. Please use the Return Desk.`
+          error: `Cannot set status to "available" while item is actively borrowed under Loan #${activeLoan.id}. Please use the Return Desk.`,
         });
       }
     }
 
     db.prepare(`
-      UPDATE instruments 
+      UPDATE instruments
       SET name = ?, category = ?, serial_number = ?, condition = ?, status = ?, notes = ?
       WHERE id = ?
     `).run(newName, newCategory, newSerial, newCondition, newStatus, newNotes, id);
 
     const updated = db.prepare('SELECT * FROM instruments WHERE id = ?').get(id);
+    db.logActivity(req.user, 'update_instrument', 'instrument', existing.asset_tag, `Updated (${newStatus}, ${newCondition})`);
 
     return res.json({
       success: true,
@@ -246,16 +291,14 @@ router.put('/:id', (req, res) => {
   }
 });
 
-// ── DELETE /api/instruments/:id ─────────────────────────────────
-// Delete instrument (guarded against borrowed items)
-router.delete('/:id', (req, res) => {
+// ── DELETE /api/instruments/:id (Admin Only) ──────────────────
+router.delete('/:id', requireAdmin, (req, res) => {
   try {
     const id = parseInt(req.params.id, 10);
     const existing = db.prepare('SELECT * FROM instruments WHERE id = ?').get(id);
     if (!existing) {
       return res.status(404).json({ error: 'Instrument not found.' });
     }
-
     if (existing.status === 'borrowed') {
       return res.status(400).json({ error: `Cannot delete ${existing.asset_tag} because it is currently borrowed.` });
     }
@@ -266,6 +309,7 @@ router.delete('/:id', (req, res) => {
     }
 
     db.prepare('DELETE FROM instruments WHERE id = ?').run(id);
+    db.logActivity(req.user, 'delete_instrument', 'instrument', existing.asset_tag, `Deleted ${existing.name}`);
 
     return res.json({
       success: true,

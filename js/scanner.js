@@ -19,9 +19,14 @@ window.ScanLogger = {
         user = State.getCurrentUser();
       }
 
-      fetch('/api/scans', {
+      const doFetch = (typeof window.apiFetch === 'function') ? window.apiFetch : fetch;
+      const token = (typeof window.getAuthToken === 'function') ? window.getAuthToken() : '';
+      const headers = { 'Content-Type': 'application/json' };
+      if (token) headers.Authorization = `Bearer ${token}`;
+
+      doFetch('/api/scans', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers,
         body: JSON.stringify({
           scanned_payload: cleanPayload,
           scan_type: scanType,
@@ -628,12 +633,12 @@ window.ScannerModule = {
     const camSel = document.getElementById('scanner-camera-select');
 
     if (titleEl) {
-      titleEl.textContent = mode === 'student' ? 'Scan Student QR Badge' : 'Scan Instrument Asset Tag';
+      titleEl.textContent = mode === 'student' ? 'Scan Borrower QR Pass' : 'Scan Instrument Asset Tag';
     }
     if (descEl) {
       descEl.textContent = mode === 'student'
-        ? 'Point camera at the student borrower pass or type student ID.'
-        : 'Point camera at the instrument QR label or type asset tag.';
+        ? 'Point camera at the borrower QR pass or enter ID.'
+        : 'Point camera at the instrument QR label or enter asset tag.';
     }
     if (inputEl) {
       inputEl.value = '';

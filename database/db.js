@@ -1,4 +1,5 @@
 const Database = require('better-sqlite3');
+const crypto = require('crypto');
 const path = require('path');
 const fs = require('fs');
 
@@ -16,7 +17,58 @@ const db = new Database(dbPath);
 db.pragma('journal_mode = WAL');
 db.pragma('foreign_keys = ON');
 
-// ── Database Schema Creation ─────────────────────────────────
+// ── Password & Secret Hashing (Node built-in crypto.scrypt) ────
+function hashPassword(plain) {
+  const secret = String(plain || '');
+  const salt = crypto.randomBytes(16).toString('hex');
+  const derived = crypto.scryptSync(secret, salt, 64).toString('hex');
+  return `scrypt$${salt}$${derived}`;
+}
+
+function verifyPassword(plain, stored) {
+  if (!stored || typeof plain !== 'string') return false;
+  if (stored.startsWith('scrypt$')) {
+    const parts = stored.split('$');
+    if (parts.length !== 3) return false;
+    const [, salt, hashHex] = parts;
+    const expected = Buffer.from(hashHex, 'hex');
+    const actual = crypto.scryptSync(plain, salt, 64);
+    if (expected.length !== actual.length) return false;
+    return crypto.timingSafeEqual(expected, actual);
+  }
+  // Legacy plaintext fallback (migrated automatically on startup/login)
+  return plain === stored;
+}
+
+// ── Default System Settings ───────────────────────────────────
+const DEFAULT_CATEGORIES = ['Woodwind', 'Brass', 'Strings', 'Percussion', 'Keyboard', 'Other'];
+
+const DEFAULT_SETTINGS = {
+  system_name: 'ChoraleVault',
+  system_subtitle: 'Chorale Instrument Inventory & Borrowing System',
+  system_badge: 'CV',
+  organization_name: 'University Chorale',
+  room_location: 'Music Room',
+  academic_year: 'AY 2025-2026',
+  badge_footer: 'Non-transferable • Present at Checkout Desk to borrow instruments',
+  qr_color_instrument: '#4f46e5',
+  qr_color_borrower: '#1e293b',
+  default_loan_hours: '24',
+  max_loan_days_staff: '1',
+  allow_admin_multiday: 'true',
+  allow_instructor_multiday: 'true',
+  block_overdue_borrowers: 'true',
+  max_items_per_loan: '5',
+  categories: JSON.stringify(DEFAULT_CATEGORIES),
+  admin_recovery_pin_hash: hashPassword('2026'),
+};
+
+function hasColumn(tableName, colName) {
+  const cols = db.prepare(`PRAGMA table_info(${tableName})`).all();
+  return cols.some(c => c.name === colName);
+}
+
+// ── Database Schema & Safe Migrations ─────────────────────────
 function initializeSchema() {
   db.exec(`
     -- Users Table (RBAC: admin, staff)
@@ -29,13 +81,14 @@ function initializeSchema() {
       created_at TEXT DEFAULT (datetime('now'))
     );
 
-    -- Students Table
+    -- Borrowers Table (Students, Instructors, Chorale Staff)
     CREATE TABLE IF NOT EXISTS students (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       student_number TEXT UNIQUE NOT NULL,
       full_name TEXT NOT NULL,
       department_or_org TEXT,
       contact_number TEXT,
+      borrower_type TEXT NOT NULL DEFAULT 'student' CHECK (borrower_type IN ('student', 'instructor', 'staff')),
       status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'suspended')),
       created_at TEXT DEFAULT (datetime('now'))
     );
@@ -63,6 +116,8 @@ function initializeSchema() {
       due_date TEXT NOT NULL,
       returned_at TEXT,
       status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'returned', 'overdue')),
+      followup_note TEXT DEFAULT '',
+      followup_at TEXT,
       created_at TEXT DEFAULT (datetime('now')),
       FOREIGN KEY (student_id) REFERENCES students(id) ON UPDATE CASCADE
     );
@@ -93,6 +148,48 @@ function initializeSchema() {
       FOREIGN KEY (scanned_by_user_id) REFERENCES users(id) ON DELETE SET NULL
     );
 
+    -- System Settings Table (Key-Value configuration)
+    CREATE TABLE IF NOT EXISTS system_settings (
+      key TEXT PRIMARY KEY,
+      value TEXT NOT NULL,
+      updated_at TEXT DEFAULT (datetime('now'))
+    );
+
+    -- Auth Sessions Table
+    CREATE TABLE IF NOT EXISTS sessions (
+      token TEXT PRIMARY KEY,
+      user_id INTEGER NOT NULL,
+      expires_at TEXT NOT NULL,
+      created_at TEXT DEFAULT (datetime('now')),
+      FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+    );
+
+    -- Offline Password Reset Requests Queue
+    CREATE TABLE IF NOT EXISTS password_reset_requests (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id INTEGER,
+      username TEXT NOT NULL,
+      note TEXT DEFAULT '',
+      status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'resolved', 'dismissed')),
+      created_at TEXT DEFAULT (datetime('now')),
+      resolved_at TEXT,
+      resolved_by INTEGER,
+      FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE SET NULL
+    );
+
+    -- System Activity / Admin Audit Logs
+    CREATE TABLE IF NOT EXISTS activity_logs (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id INTEGER,
+      actor_name TEXT,
+      action TEXT NOT NULL,
+      entity_type TEXT,
+      entity_id TEXT,
+      details TEXT DEFAULT '',
+      created_at TEXT DEFAULT (datetime('now')),
+      FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE SET NULL
+    );
+
     -- Indexes for common queries
     CREATE INDEX IF NOT EXISTS idx_users_username ON users(username);
     CREATE INDEX IF NOT EXISTS idx_students_number ON students(student_number);
@@ -104,7 +201,20 @@ function initializeSchema() {
     CREATE INDEX IF NOT EXISTS idx_loan_items_instrument ON loan_items(instrument_id);
     CREATE INDEX IF NOT EXISTS idx_scan_logs_payload ON scan_logs(scanned_payload);
     CREATE INDEX IF NOT EXISTS idx_scan_logs_timestamp ON scan_logs(scanned_at);
+    CREATE INDEX IF NOT EXISTS idx_sessions_user ON sessions(user_id);
+    CREATE INDEX IF NOT EXISTS idx_activity_created ON activity_logs(created_at);
   `);
+
+  // Safe additive column migrations for existing databases
+  if (!hasColumn('students', 'borrower_type')) {
+    db.exec("ALTER TABLE students ADD COLUMN borrower_type TEXT NOT NULL DEFAULT 'student'");
+  }
+  if (!hasColumn('loans', 'followup_note')) {
+    db.exec("ALTER TABLE loans ADD COLUMN followup_note TEXT DEFAULT ''");
+  }
+  if (!hasColumn('loans', 'followup_at')) {
+    db.exec("ALTER TABLE loans ADD COLUMN followup_at TEXT");
+  }
 }
 
 // ── Default Datasets for Seeding ──────────────────────────────
@@ -114,13 +224,14 @@ const DEFAULT_USERS = [
 ];
 
 const DEFAULT_STUDENTS = [
-  { id: 1, student_number: '2024-0001', full_name: 'Maria Santos',    department_or_org: 'University Chorale', contact_number: '09171234001', status: 'active',    created_at: '2024-01-10 08:00:00' },
-  { id: 2, student_number: '2024-0002', full_name: 'Juan Dela Cruz',  department_or_org: 'BSIT',               contact_number: '09281234002', status: 'active',    created_at: '2024-01-11 09:30:00' },
-  { id: 3, student_number: '2024-0003', full_name: 'Ana Reyes',       department_or_org: 'University Chorale', contact_number: '09391234003', status: 'active',    created_at: '2024-01-12 10:15:00' },
-  { id: 4, student_number: '2024-0004', full_name: 'Carlo Mendoza',   department_or_org: 'Music Club',         contact_number: '09471234004', status: 'suspended', created_at: '2024-01-13 14:00:00' },
-  { id: 5, student_number: '2024-0005', full_name: 'Liza Garcia',     department_or_org: 'BSED',               contact_number: '09561234005', status: 'active',    created_at: '2024-01-14 11:20:00' },
-  { id: 6, student_number: '2024-0006', full_name: 'Rico Fernandez',  department_or_org: 'BSCS',               contact_number: '09671234006', status: 'active',    created_at: '2024-02-01 13:45:00' },
-  { id: 7, student_number: '2024-0007', full_name: 'Sofia Bautista',  department_or_org: 'University Chorale', contact_number: '09781234007', status: 'active',    created_at: '2024-02-05 16:10:00' },
+  { id: 1, student_number: '2024-0001', full_name: 'Maria Santos',       department_or_org: 'University Chorale', contact_number: '09171234001', borrower_type: 'student',    status: 'active',    created_at: '2024-01-10 08:00:00' },
+  { id: 2, student_number: '2024-0002', full_name: 'Juan Dela Cruz',     department_or_org: 'BSIT',               contact_number: '09281234002', borrower_type: 'student',    status: 'active',    created_at: '2024-01-11 09:30:00' },
+  { id: 3, student_number: '2024-0003', full_name: 'Ana Reyes',          department_or_org: 'University Chorale', contact_number: '09391234003', borrower_type: 'student',    status: 'active',    created_at: '2024-01-12 10:15:00' },
+  { id: 4, student_number: '2024-0004', full_name: 'Carlo Mendoza',      department_or_org: 'Music Club',         contact_number: '09471234004', borrower_type: 'student',    status: 'suspended', created_at: '2024-01-13 14:00:00' },
+  { id: 5, student_number: '2024-0005', full_name: 'Liza Garcia',        department_or_org: 'BSED',               contact_number: '09561234005', borrower_type: 'student',    status: 'active',    created_at: '2024-01-14 11:20:00' },
+  { id: 6, student_number: '2024-0006', full_name: 'Rico Fernandez',     department_or_org: 'BSCS',               contact_number: '09671234006', borrower_type: 'student',    status: 'active',    created_at: '2024-02-01 13:45:00' },
+  { id: 7, student_number: '2024-0007', full_name: 'Sofia Bautista',     department_or_org: 'University Chorale', contact_number: '09781234007', borrower_type: 'student',    status: 'active',    created_at: '2024-02-05 16:10:00' },
+  { id: 8, student_number: 'INST-001',  full_name: 'Prof. Elena Mendoza',department_or_org: 'University Chorale', contact_number: '09171234099', borrower_type: 'instructor', status: 'active',    created_at: '2024-02-10 08:30:00' },
 ];
 
 const DEFAULT_INSTRUMENTS = [
@@ -149,11 +260,11 @@ const DEFAULT_LOANS = [
     custodian_name: 'Admin',
     borrow_purpose: 'Chorale Rehearsal',
     borrowed_at: new Date(Date.now() - 2 * 24 * 60 * 60 * 1000).toISOString(),
-    due_date: new Date(Date.now() - 60 * 60 * 1000).toISOString(), // 1 hour ago = OVERDUE
+    due_date: new Date(Date.now() - 60 * 60 * 1000).toISOString(),
     status: 'active',
     items: [
-      { instrument_id: 1,  asset_tag: 'FLUTE-001',    instrument_name: 'Yamaha Standard Flute',        category: 'Woodwind' },
-      { instrument_id: 4,  asset_tag: 'VIOLIN-001',   instrument_name: 'Stentor Student Violin 4/4',   category: 'Strings' },
+      { instrument_id: 1, asset_tag: 'FLUTE-001',  instrument_name: 'Yamaha Standard Flute',      category: 'Woodwind' },
+      { instrument_id: 4, asset_tag: 'VIOLIN-001', instrument_name: 'Stentor Student Violin 4/4', category: 'Strings' },
     ],
   },
   {
@@ -162,15 +273,15 @@ const DEFAULT_LOANS = [
     custodian_name: 'Admin',
     borrow_purpose: 'Music Practice',
     borrowed_at: new Date(Date.now() - 30 * 60 * 1000).toISOString(),
-    due_date: new Date(Date.now() + 5 * 60 * 60 * 1000).toISOString(), // 5 hrs from now
+    due_date: new Date(Date.now() + 23.5 * 60 * 60 * 1000).toISOString(),
     status: 'active',
     items: [
-      { instrument_id: 13, asset_tag: 'KEYBOARD-001', instrument_name: 'Casio CT-S300 Keyboard',       category: 'Keyboard' },
+      { instrument_id: 13, asset_tag: 'KEYBOARD-001', instrument_name: 'Casio CT-S300 Keyboard', category: 'Keyboard' },
     ],
   },
 ];
 
-// ── Self-seeding logic ────────────────────────────────────────
+// ── Self-seeding & Password Migration Logic ───────────────────
 function seedIfEmpty() {
   const seedTransaction = db.transaction(() => {
     // 1. Seed users if empty
@@ -182,23 +293,35 @@ function seedIfEmpty() {
         VALUES (@id, @username, @password, @full_name, @role)
       `);
       for (const user of DEFAULT_USERS) {
-        insertUser.run(user);
+        insertUser.run({
+          ...user,
+          password: hashPassword(user.password),
+        });
       }
       console.log(`Seeded ${DEFAULT_USERS.length} users.`);
+    } else {
+      // Upgrade any legacy plaintext passwords seamlessly to scrypt hashes
+      const users = db.prepare('SELECT id, password FROM users').all();
+      const updatePass = db.prepare('UPDATE users SET password = ? WHERE id = ?');
+      for (const u of users) {
+        if (u.password && !u.password.startsWith('scrypt$')) {
+          updatePass.run(hashPassword(u.password), u.id);
+        }
+      }
     }
 
-    // 2. Seed students if empty
+    // 2. Seed borrowers if empty
     const studentCount = db.prepare('SELECT COUNT(*) AS count FROM students').get().count;
     if (studentCount === 0) {
-      console.log('Seeding default students...');
+      console.log('Seeding default borrowers...');
       const insertStudent = db.prepare(`
-        INSERT INTO students (id, student_number, full_name, department_or_org, contact_number, status, created_at)
-        VALUES (@id, @student_number, @full_name, @department_or_org, @contact_number, @status, @created_at)
+        INSERT INTO students (id, student_number, full_name, department_or_org, contact_number, borrower_type, status, created_at)
+        VALUES (@id, @student_number, @full_name, @department_or_org, @contact_number, @borrower_type, @status, @created_at)
       `);
       for (const student of DEFAULT_STUDENTS) {
         insertStudent.run(student);
       }
-      console.log(`Seeded ${DEFAULT_STUDENTS.length} students.`);
+      console.log(`Seeded ${DEFAULT_STUDENTS.length} borrowers.`);
     }
 
     // 3. Seed instruments if empty
@@ -215,7 +338,7 @@ function seedIfEmpty() {
       console.log(`Seeded ${DEFAULT_INSTRUMENTS.length} instruments.`);
     }
 
-    // 4. Seed loans and loan_items if loans table is empty
+    // 4. Seed loans if empty
     const loanCount = db.prepare('SELECT COUNT(*) AS count FROM loans').get().count;
     if (loanCount === 0) {
       console.log('Seeding default loans and loan items...');
@@ -238,7 +361,6 @@ function seedIfEmpty() {
           due_date: loan.due_date,
           status: loan.status,
         });
-
         for (const item of loan.items) {
           insertLoanItem.run({
             loan_id: loan.id,
@@ -251,13 +373,86 @@ function seedIfEmpty() {
       }
       console.log(`Seeded ${DEFAULT_LOANS.length} loans.`);
     }
+
+    // 5. Seed missing system_settings keys without overwriting admin edits
+    const insertSetting = db.prepare(`
+      INSERT OR IGNORE INTO system_settings (key, value)
+      VALUES (?, ?)
+    `);
+    for (const [key, val] of Object.entries(DEFAULT_SETTINGS)) {
+      insertSetting.run(key, String(val));
+    }
+
+    // 6. Clean expired sessions
+    db.prepare("DELETE FROM sessions WHERE expires_at <= datetime('now')").run();
   });
 
   seedTransaction();
 }
 
-// Initialize tables and perform self-seeding
+// ── Settings & Activity Helpers ───────────────────────────────
+function parseSettingValue(key, raw) {
+  if (['allow_admin_multiday', 'allow_instructor_multiday', 'block_overdue_borrowers'].includes(key)) {
+    return raw === 'true' || raw === '1';
+  }
+  if (['default_loan_hours', 'max_loan_days_staff', 'max_items_per_loan'].includes(key)) {
+    const n = parseInt(raw, 10);
+    return Number.isFinite(n) ? n : 1;
+  }
+  if (key === 'categories') {
+    try {
+      const parsed = JSON.parse(raw);
+      return Array.isArray(parsed) && parsed.length ? parsed : [...DEFAULT_CATEGORIES];
+    } catch (_) {
+      return [...DEFAULT_CATEGORIES];
+    }
+  }
+  return raw;
+}
+
+function getSettings(includePrivate = false) {
+  const rows = db.prepare('SELECT key, value FROM system_settings').all();
+  const out = {};
+  for (const [k, v] of Object.entries(DEFAULT_SETTINGS)) {
+    if (!includePrivate && k === 'admin_recovery_pin_hash') continue;
+    out[k] = parseSettingValue(k, v);
+  }
+  for (const row of rows) {
+    if (!includePrivate && row.key === 'admin_recovery_pin_hash') continue;
+    out[row.key] = parseSettingValue(row.key, row.value);
+  }
+  return out;
+}
+
+function getPublicSettings() {
+  return getSettings(false);
+}
+
+function logActivity(user, action, entityType = '', entityId = '', details = '') {
+  try {
+    db.prepare(`
+      INSERT INTO activity_logs (user_id, actor_name, action, entity_type, entity_id, details)
+      VALUES (?, ?, ?, ?, ?, ?)
+    `).run(
+      user && user.id ? user.id : null,
+      user && (user.full_name || user.username) ? (user.full_name || user.username) : 'System',
+      String(action || 'event'),
+      String(entityType || ''),
+      entityId !== undefined && entityId !== null ? String(entityId) : '',
+      String(details || '')
+    );
+  } catch (err) {
+    console.warn('Activity log error:', err.message);
+  }
+}
+
 initializeSchema();
 seedIfEmpty();
 
 module.exports = db;
+module.exports.hashPassword = hashPassword;
+module.exports.verifyPassword = verifyPassword;
+module.exports.getSettings = getSettings;
+module.exports.getPublicSettings = getPublicSettings;
+module.exports.logActivity = logActivity;
+module.exports.DEFAULT_CATEGORIES = DEFAULT_CATEGORIES;
